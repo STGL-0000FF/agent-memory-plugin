@@ -1,5 +1,26 @@
 # 变更记录
 
+## v0.3 — 2026-12-22
+
+通用化：宿主无关核心 + OpenCode / MCP 适配 + 中英 README。
+
+### 新增
+- **`v0.3/`**：
+  - `core/`：宿主无关核心 —— `types / text / storage / search / domain / review / source`（与 v0.2 逐字节相同）+ `ops.ts`（9 个工具逻辑从 `index.ts` 抽出）+ `api.ts`（`createMemory(layout)` 统一 API）+ `tools.ts`（共享工具 schema/描述）+ `layout.ts`（路径解析）。
+  - `adapters/opencode/`：OpenCode V2 插件壳（9 个工具 + 3 个钩子），行为与 v0.2 完全一致（逐调用差分 106 项检查 0 差异）。
+  - `adapters/mcp/`：零依赖 stdio MCP server（JSON-RPC：initialize / tools/list / tools/call / ping；9 个 `memory_*` 工具；带 instructions 策略）→ Claude Code / Codex / Cursor 等任何支持 MCP 的宿主可直接接。
+  - `install.ps1`：OpenCode 安装适配新布局（`core\` + `adapters\opencode\` + 生成的入口 `index.ts`）；`test.ps1` / `tests/` 76 个测试（原 68 迁移 + api 3 + layout 3 + mcp 2）。
+- **路径解析**（`core/layout.ts`）：
+  - 全局：显式 option > `AGENT_MEMORY_HOME` > 旧 `OPENCODE_GLOBAL_MEMORY_DIR` > `~/.config/opencode/memory`（存在则沿用）> `~/.agent-memory`。
+  - 项目：显式 > `AGENT_MEMORY_PROJECT_DIR` / cwd；`<项目>/.opencode/memory` 存在则沿用，否则 `<项目>/.agent-memory`。
+- **双语 README**：`README.md`（English）+ `README.zh-CN.md`（简体中文），顶部互链。
+- `PLUGIN_VERSION` 升到 `0.3.0`。
+
+### 说明
+- `v0.1/`、`v0.2/` 目录保持原样（历史版本）。
+- 工具行为、输出 / 错误文案、钩子行为与 v0.2 相同（仅默认路径解析按上面新增规则）。
+- Claude Code / Codex 的接入示例按官方文档编写，尚未在真实宿主上实测；MCP server 已做协议级测试（spawn 子进程 + 完整握手 + tools/list + tools/call）。
+
 ## v0.2 — 2026-12
 
 当前版本：由单文件拆成 8 个模块，并补齐域护栏、摘要层、定期复盘、证据链与自动化测试。

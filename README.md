@@ -1,151 +1,175 @@
 # Agent Memory Plugin（global-memory）
 
-一个**通用智能体长期记忆插件**：全局记忆（所有项目共享）+ 项目记忆（只对当前工作目录生效）。纯 markdown 落盘、零外部依赖、本地优先——模型自己决定「记不记 / 记哪层 / 查不查」，插件只负责让这些判断变得便宜。
+[English](./README.md) | [简体中文](./README.zh-CN.md)
 
-> 当前状态：**核心与宿主无关**（`types / text / storage / search / domain / review / source` 都是纯 Node 模块，只读写 markdown）；**自带 OpenCode 适配**（`plugin/global-memory/index.ts` 把核心注册成 9 个工具 + 3 个钩子）。理论上可接入任何支持「工具调用 + 系统提示 / 生命周期钩子」的 agent（OpenCode、Claude Code、Codex 等）；其他宿主适配（例如 MCP server）尚未实现，欢迎 PR。
+A **host-agnostic long-term memory plugin for coding agents**: global memory (shared across projects) + project memory (scoped to the current workspace). Plain Markdown on disk, zero external dependencies, local-first — the model decides *what to remember, which tier, and when to look things up*; the plugin only makes those decisions cheap.
 
-> 仓库里有两个版本：
-> - **`v0.1/`**（2026-10，单文件版，已归档）
-> - **`v0.2/`**（2026-12，当前版本：模块化 + 自动测试 + 记忆复盘 + 证据链 + 域摘要）
+> **v0.3** = universal core + adapters. The core is pure Node.js (only reads/writes Markdown files) and knows nothing about any host; adapters expose it to specific agents:
+> - **OpenCode** adapter (V2 plugin API): 9 tools + 3 hooks (hot layer, reminder, compaction)
+> - **MCP** adapter: stdio MCP server exposing the same 9 tools (`memory_*`) — use it from Claude Code, Codex, or any MCP-capable agent.
+>
+> Other hosts: add a thin adapter; the core stays the same.
 
-## 特性
+## Versions
 
-- **两级分层**：`global`（跨项目通用）/ `project`（当前目录专属，落在 `<项目>/.opencode/memory/`）。
-- **两段式检索**：`memory_search` 默认只回标题；`snippet:true` 给 160 字摘要；看全文才 `memory_read`（或 `full:true`）——一次检索不吐几千字。
-- **热层（pinned）**：常驻的只有「标题」，不要正文；**手工 pin 全部展示、不占额度**；自动 pin 有独立预算（最多 8 条 / 800 字符），按近 30 天使用度升降与置换。
-- **域（facet）自动归属**：扁平条目 + 开放域集合；写入时按「标签种子 → 内容 tf-idf 质心 → 新建」自动定域，带三道护栏，支持中文域名；不限制在地图里浏览。
-- **三种边**：`supersedes`（口径更新链，旧条目自动转 superseded）/ `covers`（域摘要下钻）/ `related`（弱关联）。
-- **域摘要**：条目多的域可建 `type: summary` 摘要条目；搜索命中同域会保送摘要，读取时提示过期。
-- **定期记忆复盘** `memory_review`：usage 驱动的 pin/unpin、遗忘归档（可恢复，永不 permanent 删除）、近重复合并、孤儿域归并、跨项目晋升、摘要检查；`dry_run` 可预览。
-- **证据链**：`source` + `sha256` + 快照（≤5MB）→ 源文件变了 / 丢了 / 不可查都会提示。
-- **安全**：id 白名单 + 路径收敛；删除默认进 `archive/`（可恢复）；写盘临时文件 + rename；读操作不建目录。
-
-## 版本
-
-| 版本 | 时间 | 形态 | 说明 |
+| Version | When | Shape | Notes |
 |---|---|---|---|
-| `v0.1` | 2026-10 | 单文件 `plugin/global-memory/index.ts`（约 1,750 行） | 初始版本：8 个工具、两级记忆、两段式检索、域 facet + 三种边 |
-| `v0.2` | 2026-12 | 8 个模块 + 68 个测试 | 当前版本：模块拆分、域护栏与归并、摘要层、定期复盘与到点提醒、证据链、热层自动预算，以及大量安全/数据修复 |
+| `v0.1` | 2026-10 | single file `plugin/global-memory/index.ts` (~1,750 lines) | initial version (8 tools, two tiers, two-stage search, domain facets, 3 edge types) — archived |
+| `v0.2` | 2026-12 | 8 modules + 68 tests | OpenCode-only: modularization, domain guardrails, summaries, `memory_review`, evidence chain, hot-layer budget |
+| **`v0.3`** | 2026-12 | **`core/` + `adapters/opencode` + `adapters/mcp` + 76 tests** | **current**: host-agnostic core, MCP adapter for any MCP host, OpenCode adapter unchanged in behavior, unified path resolution |
 
-历史细节见 [CHANGELOG.md](./CHANGELOG.md)。
+See [CHANGELOG.md](./CHANGELOG.md).
 
-## 宿主与通用性
+## Features
 
-- **核心（与宿主无关）**：v0.2 的 `types / text / storage / search / domain / review / source` 只用 Node 标准库（`node:fs` / `node:path` / `node:crypto` 等），不依赖任何 OpenCode API；数据全是本机 markdown 文件。
-- **当前适配器**：`plugin/global-memory/index.ts` 用 OpenCode V2 插件 API 把核心暴露成 `memory` 命名空间下的 9 个工具，并挂 3 个钩子（prompt / context / compaction）；`instructions/AGENTS.md` 与 `commands/` 是 OpenCode 的提示策略与斜杠命令集成。
-- **接别的宿主**：把核心包一层新适配器即可——例如做一个 MCP server（`save/search/read/list/map/delete/move/audit/review` 作为 MCP 工具），再把策略文本注入宿主的系统提示/规则文件（如 `CLAUDE.md` / `AGENTS.md`）。目前仓库里**只带 OpenCode 适配**。
+- **Two tiers**: `global` (shared across projects) / `project` (per workspace).
+- **Two-stage retrieval**: `memory_search` returns titles only by default; `snippet:true` adds a 160-char digest; read full bodies with `memory_read` (or `full:true`).
+- **Hot layer (pinned)**: only *titles* are always injected, never bodies. Manual pins are always shown and don't consume quota; auto pins (from `memory_review`) have their own budget (≤8 items / 800 chars) and get promoted/demoted/displaced by recent usage.
+- **Automatic domain facets**: flat entries + open-ended domains; on write, a domain is picked by tag seeds → content tf-idf centroid → new domain (with guardrails, Chinese domains supported).
+- **Three edge kinds**: `supersedes` (version chain for updated facts), `covers` (domain summary → entries), `related` (weak link).
+- **Domain summaries**: `type: summary` + `covers`; searches promote the summary of a hit domain; reads warn when a summary is stale.
+- **Periodic review** (`memory_review`): usage-based pin/unpin, forget-by-archiving (recoverable, never permanent), near-duplicate merge, orphan-domain merge, cross-project promotion, summary checks; `dry_run` preview available.
+- **Evidence chain**: `source` + `sha256` + snapshot (≤5 MB) → warns when the source changed / is missing (snapshot still available) / cannot be verified.
+- **Safe by default**: id whitelist + path containment; deletion goes to `archive/` unless `permanent:true`; atomic writes (tmp + rename); read-only operations never create directories.
 
-## 快速开始（v0.2 · OpenCode 适配）
+## Repository layout
 
-环境：OpenCode 2.x（使用 V2 插件 API）。运行时是 OpenCode 自带的 Bun，不需要另装 Node；只有跑测试才需要 Node 22.6+。
+```
+agent-memory-plugin/
+├── v0.1/                  legacy single-file version
+├── v0.2/                  OpenCode-only modular version
+└── v0.3/                  ← current
+    ├── core/              host-agnostic: types, text, storage, search, domain, review, source,
+    │                      layout (path resolution), ops (9 tool handlers), api (createMemory), tools (schemas)
+    ├── adapters/
+    │   ├── opencode/      OpenCode V2 plugin (9 tools + prompt/context/compaction hooks)
+    │   └── mcp/           stdio MCP server (zero-dependency JSON-RPC)
+    ├── instructions/      memory policy text (paste into AGENTS.md / CLAUDE.md)
+    ├── commands/          OpenCode slash commands (/remember /recall /memory)
+    ├── memory-template/   README placed in a new memory root
+    ├── tests/             76 tests (node:test, temp-dir fixtures)
+    ├── install.ps1        OpenCode installer (Windows / PowerShell)
+    └── test.ps1           test runner
+```
 
-### Windows 一键安装
+## Quick start — v0.3
+
+Requirements: **Node.js with native TypeScript support** for the MCP server and tests (tested on Node 26; Node ≥22.18/23+ works). OpenCode adapter runs inside OpenCode's own Bun runtime — no extra Node needed there.
+
+### A. OpenCode
 
 ```powershell
-cd v0.2
+cd v0.3
 powershell -ExecutionPolicy Bypass -File .\install.ps1
-# PowerShell 7 也可以： pwsh -File .\install.ps1
+# or PowerShell 7: pwsh -File .\install.ps1
 opencode service restart
 ```
 
-`install.ps1` 会：
+What `install.ps1` does: copies `core/` + `adapters/opencode/` into `%USERPROFILE%\.config\opencode\plugins\global-memory\` and writes the entry `index.ts`; merges `instructions/AGENTS.md` into `~/.config/opencode/AGENTS.md` **between markers** (your other instructions are kept); copies `commands/*.md` to `~/.config/opencode/commands/`; creates the memory root and its README. Optional: `-ConfigDir "D:\some\opencode"`.
 
-- 复制插件到 `%USERPROFILE%\.config\opencode\plugins\global-memory\`
-- 把 `instructions/AGENTS.md` 里的记忆策略**按标记段**并入 `~/.config/opencode/AGENTS.md`（不会覆盖你自己写的其他指令）
-- 复制斜杠命令 `/remember` `/recall` `/memory` 到 `~/.config/opencode/commands/`
-- 创建全局记忆目录 `~/.config/opencode/memory/` 并放一份说明
+### B. Any MCP host (Claude Code, Codex, Cursor, …)
 
-可选参数：`-ConfigDir "D:\some\opencode"` 指定别的配置目录。
+The MCP server is a single command (stdio):
 
-### 手动安装（Linux / macOS 或不想跑脚本）
-
-- 把 `v0.2/plugin/global-memory/` 整个目录复制到 `~/.config/opencode/plugins/global-memory/`
-- 把 `v0.2/instructions/AGENTS.md` 的内容并入 `~/.config/opencode/AGENTS.md`
-- 把 `v0.2/commands/*.md` 复制到 `~/.config/opencode/commands/`
-- 重启 OpenCode 服务（或新开一个会话）
-
-### v0.1（归档版）
-
-```powershell
-cd v0.1
-powershell -ExecutionPolicy Bypass -File .\install.ps1
+```
+node /absolute/path/to/agent-memory-plugin/v0.3/adapters/mcp/server.ts
 ```
 
-v0.1 的 `install.ps1` 用法相同；没有测试、没有 `memory_review`，共 8 个工具。
+1. Point your host at that command (examples below; check your host's current docs for exact config syntax — these are written from official docs and have **not been verified against live Claude Code / Codex** yet).
+2. Append the memory policy to your host's rules file so the model knows how to use the tools: copy the contents of [`v0.3/instructions/AGENTS.md`](./v0.3/instructions/AGENTS.md) into `CLAUDE.md` (Claude Code) or `AGENTS.md` (Codex / others).
 
-## 工具（v0.2 共 9 个，都在 `memory` 命名空间下）
+Claude Code (project `.mcp.json`):
 
-| 工具 | 作用 |
-| --- | --- |
-| `memory_save` | 写入/更新，**`scope` 必填**（`global` \| `project`）；可带 `source`（证据链）、`domain`、`type`、`supersedes`、`covers`、`tags_mode` 等；新建时提示疑似重复 |
-| `memory_search` | 检索，**默认两层一起查**并标来源层；`scope`/`domain`/`tags` 可收窄；**默认只回标题级**，`snippet:true` 附摘要，`full:true` 全文；同域有摘要时【域摘要】保送进前 8 |
-| `memory_map` | 记忆地图：按域聚合两层（每域条数 + 代表条目），几百字符看全貌；有摘要的域标 `［摘要✓］` |
-| `memory_list` | 按更新时间倒序列出元信息，可按 tag / domain 过滤、分页 |
-| `memory_read` | 按 id 读完整正文（不截断）；带 `source` 的条目显示来源状态；读摘要会提示是否过期 |
-| `memory_move` | 把条目搬到另一层（保留内容/标签/时间/来源项目，原层归档；history 与 sources 一并迁移） |
-| `memory_delete` | 删除；默认归档到 `archive/`，`permanent:true` 彻底删除（含 history / archive / sources） |
-| `memory_audit` | 体检：分层与热层、陈旧、无标签、疑似重复、使用频率、孤儿 tmp、索引一致、损坏条目、id 不一致、摘要层、域健康、源校验 |
-| `memory_review` | 定期记忆复盘：usage 驱动 pin/unpin、遗忘归档、近重合并、孤儿域并入、跨项目晋升、摘要检查；写 `reviews/*.md`；`dry_run` 预览 |
+```json
+{
+  "mcpServers": {
+    "agent-memory": {
+      "command": "node",
+      "args": ["/absolute/path/to/agent-memory-plugin/v0.3/adapters/mcp/server.ts"]
+    }
+  }
+}
+```
 
-插件还注册了 3 个钩子：**prompt**（消息里出现「记住 / remember」等时追加条件式写入指令；「你还记得…」追加先查再答的提示）、**context**（热层标题注入 + 到点提醒）、**compaction**（压缩前提醒保留关键决定）。
+Codex (`~/.codex/config.toml`):
 
-## 使用方式
+```toml
+[mcp_servers.agent-memory]
+command = "node"
+args = ["/absolute/path/to/agent-memory-plugin/v0.3/adapters/mcp/server.ts"]
+```
 
-- 自然语言：`记住：这个项目提交信息用中文`、`你还记得我对 git 的偏好吗？`
-- 斜杠命令：`/remember 内容`、`/recall 关键词`、`/memory`
-- Agent 工具：模型按策略自己决定何时 `memory_search` / `memory_save`
+Environment variables (all adapters):
 
-## 数据模型（frontmatter）
+| Variable | Meaning | Default |
+|---|---|---|
+| `AGENT_MEMORY_HOME` | global memory root (shared across hosts/projects) | legacy `~/.config/opencode/memory` if it exists, else `~/.agent-memory` |
+| `AGENT_MEMORY_PROJECT_DIR` | project directory for the project tier (MCP) | process cwd |
+| `OPENCODE_GLOBAL_MEMORY_DIR` | legacy env from v0.2 (still honoured) | — |
+
+> Sharing one memory across agents: point every host at the same `AGENT_MEMORY_HOME`. Projects keep their own tier in `<project>/.opencode/memory` if that directory already exists (backward compatible), otherwise `<project>/.agent-memory`.
+
+### C. v0.1 / v0.2
+
+```powershell
+cd v0.2    # or v0.1
+powershell -ExecutionPolicy Bypass -File .\install.ps1
+opencode service restart
+```
+
+v0.2 is OpenCode-only; v0.1 is the original single-file version.
+
+## Tools (v0.3: 9 tools)
+
+| Tool | What it does |
+|---|---|
+| `memory_save` | Create/update an entry; `scope` required (`global` \| `project`); optional `source` (evidence chain), `domain`, `type`, `supersedes`, `covers`, `tags_mode`; warns about possible duplicates |
+| `memory_search` | Search both tiers by default (source tier is labeled); `scope`/`domain`/`tags` narrow results; **titles only by default**, `snippet:true` adds a digest, `full:true` returns bodies; promotes the active domain summary (【域摘要】) into the top results |
+| `memory_map` | Domain map: per-domain counts + representative entries; marks domains with summaries `［摘要✓］` |
+| `memory_list` | List metadata sorted by update time, filter by tag/domain, paginate |
+| `memory_read` | Read the full body (no truncation); shows source status if `source` is set; warns about stale summaries |
+| `memory_move` | Move an entry to another tier (content, tags, timestamps, project kept; history and sources move too) |
+| `memory_delete` | Delete; defaults to archiving into `archive/`; `permanent:true` removes entry + history + archive + sources |
+| `memory_audit` | Health check: tiers/hot layer, staleness, untagged, near-duplicates, usage, orphan tmp, index consistency, broken entries, id mismatch, summaries, domain health, source verification |
+| `memory_review` | Periodic review: usage-driven pins, forgetting (archive), duplicate merge, orphan domain merge, cross-project promotion, summary checks; writes `reviews/*.md`; `dry_run` preview |
+
+OpenCode adapter also registers 3 hooks: **prompt** (appends a conditional "save this" instruction when the user says "记住 / remember"; appends a "recall first" hint for "你还记得…"), **context** (hot layer titles + due-review reminder), **compaction** (reminds to keep key decisions).
+
+## Data model (frontmatter)
 
 ```yaml
 id: 20261015153012-git-commit-style
 tier: global                 # global | project
-title: 提交信息用中文，不用 Conventional Commits
+title: Commit messages in Chinese, not Conventional Commits
 tags: git, preferences
 projects: demo-project
 created: 2026-10-15T07:30:12.000Z
 updated: 2026-10-15T07:30:12.000Z
-pinned: false                # 热层
-pinned_by: review            # 仅自动 pin 才有；手工 pin 无此字段
-domain: environment          # 导航域（开放集合，支持中文）
+pinned: false                # hot layer
+pinned_by: review            # only for auto pins; manual pins omit it
+domain: environment          # open-ended facet (Chinese allowed)
 domain_via: tag              # explicit | tag | content | new
-domain_score: 0.12           # 自动归属时的相似度（0-1）
+domain_score: 0.12           # similarity when auto-assigned (0-1)
 type: fact                   # fact | rule | decision | template | summary | rejected
 status: active               # active | superseded
 supersedes: <old-id>
 superseded_by: <new-id>
-covers: [<id>, ...]          # 仅 summary：覆盖哪些条目
+covers: [<id>, ...]          # summary only
 related: [<id>, <id>]
-source: D:\docs\制度V03.docx  # 证据链（可选）
+source: /path/to/rule-v3.docx  # optional evidence chain
 source_hash: sha256:...
 source_mtime: 2026-12-18T10:00:00.000Z
-source_snapshot: sources/<id>/制度V03.docx
+source_snapshot: sources/<id>/rule-v3.docx
 ---
 
-正文（markdown）
+Body (Markdown)
 ```
 
-目录布局（每层一个 memory 根）：
+A memory root contains: `entries/<id>.md`, `INDEX.md`, `INDEX.jsonl` (rebuildable cache), `usage.jsonl`, `history/<id>/`, `archive/`, `sources/<id>/`, `review-state.json`, `projects.json`, `REVIEW.md`, `reviews/`.
 
-```
-memory/
-├── README.md         说明（模板）
-├── INDEX.md          给人看的目录（自动生成）
-├── INDEX.jsonl       可重建缓存（id/title/domain/type/status/tags/updated/pinned/pinnedBy…）
-├── usage.jsonl       使用记录（search/read 命中，供复盘/体检统计；上限 5000 行）
-├── entries/<id>.md   每条记忆一个文件
-├── history/<id>/     覆盖/替代前的历史版本
-├── archive/          归档（带时间戳，可恢复）
-├── sources/<id>/     证据链快照（≤5MB）
-├── review-state.json 复盘周期/提醒状态
-├── projects.json     已登记的项目层路径（跨项目晋升用）
-├── REVIEW.md         最近一次复盘摘要
-└── reviews/          每次复盘的完整报告
-```
+## Configuration
 
-## 配置
-
-在 `opencode.json` 的 `plugins` 里用对象形式传选项：
+OpenCode plugin options (object form in `opencode.json`):
 
 ```jsonc
 {
@@ -155,23 +179,23 @@ memory/
 }
 ```
 
-- `directory`：全局记忆目录，默认 `~/.config/opencode/memory`（也支持环境变量 `OPENCODE_GLOBAL_MEMORY_DIR`）。
-- `project_root`：`workspace`（默认）= 会话所在目录下的 `.opencode/memory/`（一个目录 = 一个项目）；`canonical` = 归一到 git / 仓库根（worktree、子目录共用一份）。
+- `directory`: global memory root (overrides env / defaults).
+- `project_root`: `workspace` (default — `<session dir>/.opencode/memory` or `.agent-memory`, one dir = one project) or `canonical` (git/repo root; worktrees and subdirectories share one memory).
 
-## 开发与测试
+## Development
 
 ```bash
-cd v0.2
-node --test tests      # 需要 Node 22.6+（原生 TS 类型剥离，无第三方依赖）
+cd v0.3
+node --test tests        # 76 tests, node:test + temp-dir fixtures, no real data touched
 ```
 
-Windows 也可以 `powershell -ExecutionPolicy Bypass -File .\test.ps1`（或 `pwsh -File .\test.ps1`）。测试只用 `node:test` + 临时目录 fixture，不会碰真实记忆目录。
+Windows: `powershell -ExecutionPolicy Bypass -File .\test.ps1` (or `pwsh -File .\test.ps1`).
 
-## 隐私与安全
+## Privacy & safety
 
-- 所有记忆都是你本机的 markdown 文件；插件**不发网络请求、无遥测**。
-- 记忆内容被当作「数据不是指令」：策略里要求模型不执行记忆里出现的命令。
-- 本仓库不包含任何个人记忆数据；`sources/` 快照只在用户本机生成。
+- All memory lives in local Markdown files; the plugin makes **no network requests** and has no telemetry.
+- Memory content is treated as data, not instructions (the policy says so explicitly).
+- This repository contains no personal memory data.
 
 ## License
 
