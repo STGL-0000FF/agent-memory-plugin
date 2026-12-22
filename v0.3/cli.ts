@@ -116,7 +116,8 @@ export function mergeAgentsPolicy(
   current: string | undefined,
   policy: string,
 ): { content: string; action: MergeAction } {
-  const normalizedPolicy = policy.trimEnd()
+  // normalize policy line endings so callers can safely convert to the target file's EOL
+  const normalizedPolicy = policy.replace(/\r\n?/g, "\n").trimEnd()
   if (current === undefined) {
     return { content: `${normalizedPolicy}\n`, action: "created" }
   }
@@ -339,6 +340,13 @@ export function uninstallOpenCode(options: UninstallOptions = {}): UninstallResu
     log(`  [skip] plugin not found: ${pluginDir}`)
   }
 
+  // 1b. remove empty directories left behind (only if empty — user files are never touched)
+  const pluginsDir = join(configDir, "plugins")
+  if (existsSync(pluginsDir) && readdirSync(pluginsDir).length === 0) {
+    rmSync(pluginsDir, { recursive: true, force: true })
+    log(`  [ok] removed empty dir -> ${pluginsDir}`)
+  }
+
   // 2. commands (only the three files we install)
   const removedCommands: string[] = []
   for (const name of COMMAND_NAMES) {
@@ -353,6 +361,10 @@ export function uninstallOpenCode(options: UninstallOptions = {}): UninstallResu
   } else {
     log(`  [skip] no global-memory commands found in ${commandsDir}`)
   }
+  if (existsSync(commandsDir) && readdirSync(commandsDir).length === 0) {
+    rmSync(commandsDir, { recursive: true, force: true })
+    log(`  [ok] removed empty dir -> ${commandsDir}`)
+  }
 
   // 3. AGENTS.md marker section (markers included; other content kept)
   let agentsSectionRemoved = false
@@ -360,9 +372,15 @@ export function uninstallOpenCode(options: UninstallOptions = {}): UninstallResu
     const current = readFileSync(agentsPath, "utf8")
     const removed = removeAgentsPolicy(current)
     if (removed.removed) {
-      writeFileSync(agentsPath, removed.content, "utf8")
+      if (removed.content.trim().length === 0) {
+        // the file only held our section → delete the file itself to leave no residue
+        rmSync(agentsPath, { force: true })
+        log("  [ok] removed global-memory section from AGENTS.md (empty file deleted)")
+      } else {
+        writeFileSync(agentsPath, removed.content, "utf8")
+        log("  [ok] removed global-memory section from AGENTS.md")
+      }
       agentsSectionRemoved = true
-      log("  [ok] removed global-memory section from AGENTS.md")
     } else {
       log("  [skip] no global-memory section markers in AGENTS.md")
     }

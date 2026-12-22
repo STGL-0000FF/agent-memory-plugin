@@ -9,7 +9,7 @@
   - `core/`：宿主无关核心 —— `types / text / storage / search / domain / review / source`（与 v0.2 逐字节相同）+ `ops.ts`（9 个工具逻辑从 `index.ts` 抽出）+ `api.ts`（`createMemory(layout)` 统一 API）+ `tools.ts`（共享工具 schema/描述）+ `layout.ts`（路径解析）。
   - `adapters/opencode/`：OpenCode V2 插件壳（9 个工具 + 3 个钩子），行为与 v0.2 完全一致（逐调用差分 106 项检查 0 差异）。
   - `adapters/mcp/`：零依赖 stdio MCP server（JSON-RPC：initialize / tools/list / tools/call / ping；9 个 `memory_*` 工具；带 instructions 策略）→ Claude Code / Codex / Cursor 等任何支持 MCP 的宿主可直接接。
-  - `install.ps1`：OpenCode 安装适配新布局（`core\` + `adapters\opencode\` + 生成的入口 `index.ts`）；`install.sh`（Linux/macOS 对等）；`test.ps1` / `tests/` **92 个测试**（原 68 迁移 + api 3 + layout 3 + mcp 5 + cli 13）。
+  - `install.ps1`：OpenCode 安装适配新布局（`core\` + `adapters\opencode\` + 生成的入口 `index.ts`）；`install.sh`（Linux/macOS 对等）；`test.ps1` / `tests/` **93 个测试**（原 68 迁移 + api 3 + layout 3 + mcp 5 + cli 13 + 卸载清理 1）。
 - **路径解析**（`core/layout.ts`）：
   - 全局：显式 option > `AGENT_MEMORY_HOME` > 旧 `OPENCODE_GLOBAL_MEMORY_DIR` > `~/.config/opencode/memory`（存在则沿用）> `~/.agent-memory`。
   - 项目：显式 > `AGENT_MEMORY_PROJECT_DIR` / cwd；`<项目>/.opencode/memory` 存在则沿用，否则 `<项目>/.agent-memory`。
@@ -29,6 +29,12 @@
 - **修 MCP server 自启动守卫**：`import.meta.main` 在 Node <24 不可靠；改为比较 `realpath(process.argv[1])` 与 `realpath(import.meta.url)`，避免被 CLI import 时重复启动。
 - **新增 `v0.3/tests/cli.test.ts`**：13 个用例（`resolveConfigDir` / `mergeAgentsPolicy` / `removeAgentsPolicy` 纯逻辑，install/uninstall 临时目录，dist CLI 子进程，import 守卫）→ 总测试数 **92**。
 - **双语 README 更新**：`git clone` + 预构建 `dist/` 的 `node dist/cli.js install` / `node dist/adapters/mcp/server.js` 为默认路径；`npx github:…` 与 `install.ps1` / `install.sh` 作为备选；Node 版本要求分别注明（dist 用 ≥18，TS 源码用 ≥22.18 / 23+）。
+
+### 卸载彻底性 + CI（2026-12-22 补）
+- **卸载清理**（CLI / `install.ps1` / `install.sh` 一致）：删完 `AGENTS.md` 标记段后若文件为空，连文件一起删；`commands/`、`plugins/` 目录变空时删掉空目录；非空目录与用户文件不动。`--purge-data` 仍只删 `<config>/memory`（`AGENT_MEMORY_HOME`、项目层记忆不碰）。
+- **修 `mergeAgentsPolicy` 的 CRLF 膨胀**：策略源是 CRLF（Windows 检出）时，先归一成 `\n` 再按目标文件 EOL 输出，重复安装不再出现 `\r\r\n`。
+- **CI**：新增 `.github/workflows/test.yml`（Ubuntu / Windows × Node 22 / 24：`npm ci` → `npm run build` → `node --test v0.3/tests`）；README 加 tests / Node / license badges；仓库 topics 与简介补充 MCP 说明。
+- **测试**：93 个（新增 1 个卸载清理用例）。
 
 ### 说明
 - `v0.1/`、`v0.2/` 目录保持原样（历史版本）。

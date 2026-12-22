@@ -80,6 +80,12 @@ if ($Uninstall) {
   } else {
     Write-Host "  [skip] plugin not found: $pluginTarget"
   }
+  # remove the plugins directory if it is now empty (only if empty - user files are never touched)
+  $pluginsDir = Join-Path $ConfigDir "plugins"
+  if ((Test-Path -LiteralPath $pluginsDir) -and (@(Get-ChildItem -LiteralPath $pluginsDir -Force).Count -eq 0)) {
+    Remove-Item -LiteralPath $pluginsDir -Force
+    Write-Host "  [ok] removed empty dir -> $pluginsDir"
+  }
 
   # 2. commands (only the three files we install)
   $commandNames = @("remember.md", "recall.md", "memory.md")
@@ -96,6 +102,10 @@ if ($Uninstall) {
   } else {
     Write-Host "  [skip] no global-memory commands found in $commandTarget"
   }
+  if ((Test-Path -LiteralPath $commandTarget) -and (@(Get-ChildItem -LiteralPath $commandTarget -Force).Count -eq 0)) {
+    Remove-Item -LiteralPath $commandTarget -Force
+    Write-Host "  [ok] removed empty dir -> $commandTarget"
+  }
 
   # 3. AGENTS.md marker section (markers included; other content kept)
   if (Test-Path -LiteralPath $agentsPath) {
@@ -110,12 +120,14 @@ if ($Uninstall) {
       }
       $remaining = $current.Substring(0, $startAt) + $current.Substring($endAt)
       if ($remaining.Trim().Length -eq 0) {
-        $updated = ""
+        # the file only held our section - delete it to leave no residue
+        Remove-Item -LiteralPath $agentsPath -Force
+        Write-Host "  [ok] removed global-memory section from AGENTS.md (empty file deleted)"
       } else {
         $updated = $remaining.TrimEnd() + "`r`n"
+        Write-Utf8NoBom $agentsPath $updated
+        Write-Host "  [ok] removed global-memory section from AGENTS.md"
       }
-      Write-Utf8NoBom $agentsPath $updated
-      Write-Host "  [ok] removed global-memory section from AGENTS.md"
     } else {
       Write-Host "  [skip] no global-memory section markers in AGENTS.md"
     }

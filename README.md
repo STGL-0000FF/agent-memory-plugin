@@ -1,5 +1,9 @@
 # Agent Memory Plugin
 
+[![tests](https://github.com/STGL-0000FF/agent-memory-plugin/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/STGL-0000FF/agent-memory-plugin/actions/workflows/test.yml)
+[![Node ≥18](https://img.shields.io/badge/node-%E2%89%A518-brightgreen.svg)](#quick-start--v03)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
+
 [English](./README.md) | [简体中文](./README.zh-CN.md)
 
 A **host-agnostic long-term memory plugin for coding agents**: global memory (shared across projects) + project memory (scoped to the current workspace). Plain Markdown on disk, zero external dependencies, local-first — the model decides *what to remember, which tier, and when to look things up*; the plugin only makes those decisions cheap.
@@ -26,7 +30,7 @@ The core is identical in both; only the automatic hooks are OpenCode-specific (t
 |---|---|---|---|
 | `v0.1` | 2026-10 | single file `plugin/global-memory/index.ts` (~1,750 lines) | initial version — archived |
 | `v0.2` | 2026-12 | 8 modules + 68 tests | OpenCode-only: modularization, domain guardrails, summaries, `memory_review`, evidence chain, hot-layer budget |
-| **`v0.3`** | 2026-12 | **`core/` + `adapters/opencode` + `adapters/mcp` + CLI + `dist/` + 92 tests** | **current**: host-agnostic core, MCP adapter, OpenCode adapter (same behavior), auto path detection, install/uninstall CLI & scripts, prebuilt JS (Node ≥18) |
+| **`v0.3`** | 2026-12 | **`core/` + `adapters/opencode` + `adapters/mcp` + CLI + `dist/` + 93 tests** | **current**: host-agnostic core, MCP adapter, OpenCode adapter (same behavior), auto path detection, install/uninstall CLI & scripts, prebuilt JS (Node ≥18) |
 
 See [CHANGELOG.md](./CHANGELOG.md) for details.
 
@@ -46,6 +50,7 @@ See [CHANGELOG.md](./CHANGELOG.md) for details.
 
 ```
 agent-memory-plugin/
+├── .github/workflows/test.yml   CI: npm ci + build + tests (Ubuntu & Windows, Node 22 & 24)
 ├── dist/                  prebuilt JS (CLI + MCP server + core, compiled from v0.3) — runs on Node ≥18
 ├── package.json           npm package metadata + `agent-memory-plugin` bin (also usable via npx github:…)
 ├── tsconfig.build.json    build config for dist/
@@ -61,7 +66,7 @@ agent-memory-plugin/
     ├── instructions/      memory policy text (paste into AGENTS.md / CLAUDE.md; Chinese)
     ├── commands/          OpenCode slash commands (/remember /recall /memory)
     ├── memory-template/   README placed in a new memory root
-    ├── tests/             92 tests (node:test, temp-dir fixtures)
+    ├── tests/             93 tests (node:test, temp-dir fixtures)
     ├── install.ps1        OpenCode installer / uninstaller for Windows (script form)
     ├── install.sh         OpenCode installer / uninstaller for Linux & macOS (script form)
     └── test.ps1           test runner
@@ -124,7 +129,7 @@ node dist/cli.js uninstall --purge-data     # also delete the memory directory
 
 Script equivalents: `.\v0.3\install.ps1 -Uninstall [-PurgeData]` / `./v0.3/install.sh --uninstall [--purge-data]`.
 
-Uninstall removes the plugin directory, the three slash commands, and the memory-policy block in `AGENTS.md`; **memory data is kept by default** (its path is printed).
+Uninstall removes the plugin directory, the three slash commands, and the memory-policy block in `AGENTS.md`; an empty `AGENTS.md` and empty `commands/` / `plugins/` dirs are deleted too (other user files are never touched). **Memory data is kept by default** (its path is printed); `--purge-data` deletes `<config>/memory` only — memory stored elsewhere (`AGENT_MEMORY_HOME`, project `.agent-memory` / `.opencode/memory`) is never touched.
 
 ### B. Any MCP host (Claude Code, Codex, Cursor, …)
 
@@ -283,7 +288,7 @@ OpenCode plugin options (object form in `opencode.json`):
 ```bash
 npm install              # dev dependencies (TypeScript, @types/node) — build only
 npm run build            # compile v0.3/core + adapters/mcp + cli → dist/
-node --test v0.3/tests   # 92 tests, node:test + temp-dir fixtures, no real data touched
+node --test v0.3/tests   # 93 tests, node:test + temp-dir fixtures, no real data touched
 ```
 
 The published package has **zero runtime dependencies**. Windows: `powershell -ExecutionPolicy Bypass -File .\v0.3\test.ps1` (or `pwsh -File .\v0.3\test.ps1`).

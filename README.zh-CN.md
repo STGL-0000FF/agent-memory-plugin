@@ -1,5 +1,9 @@
 # Agent Memory Plugin
 
+[![tests](https://github.com/STGL-0000FF/agent-memory-plugin/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/STGL-0000FF/agent-memory-plugin/actions/workflows/test.yml)
+[![Node ≥18](https://img.shields.io/badge/node-%E2%89%A518-brightgreen.svg)](#快速开始--v03)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
+
 [English](./README.md) | [简体中文](./README.zh-CN.md)
 
 一个**宿主无关的智能体长期记忆插件**：全局记忆（所有项目共享）+ 项目记忆（只对当前工作目录生效）。纯 Markdown 落盘、零外部依赖、本地优先——模型自己决定「记不记 / 记哪层 / 查不查」，插件只负责让这些判断变得便宜。
@@ -26,7 +30,7 @@
 |---|---|---|---|
 | `v0.1` | 2026-10 | 单文件 `plugin/global-memory/index.ts`（约 1,750 行） | 初始版本——已归档 |
 | `v0.2` | 2026-12 | 8 个模块 + 68 个测试 | 仅 OpenCode：模块化、域护栏、摘要层、`memory_review`、证据链、热层预算 |
-| **`v0.3`** | 2026-12 | **`core/` + `adapters/opencode` + `adapters/mcp` + CLI + `dist/` + 92 个测试** | **当前版本**：宿主无关核心、MCP 适配、OpenCode 适配（行为不变）、自动路径识别、安装/卸载 CLI 与脚本、预构建 JS（Node ≥18 可直接跑） |
+| **`v0.3`** | 2026-12 | **`core/` + `adapters/opencode` + `adapters/mcp` + CLI + `dist/` + 93 个测试** | **当前版本**：宿主无关核心、MCP 适配、OpenCode 适配（行为不变）、自动路径识别、安装/卸载 CLI 与脚本、预构建 JS（Node ≥18 可直接跑） |
 
 细节见 [CHANGELOG.md](./CHANGELOG.md)。
 
@@ -46,6 +50,7 @@
 
 ```
 agent-memory-plugin/
+├── .github/workflows/test.yml   CI：npm ci + build + tests（Ubuntu & Windows，Node 22 & 24）
 ├── dist/                 预构建 JS（CLI + MCP server + core，由 v0.3 编译；Node ≥18 可直接运行）
 ├── package.json          npm 包信息 + `agent-memory-plugin` bin（也支持 npx github:…）
 ├── tsconfig.build.json   dist/ 构建配置
@@ -61,7 +66,7 @@ agent-memory-plugin/
     ├── instructions/     记忆策略文本（拷进 AGENTS.md / CLAUDE.md；中文）
     ├── commands/         OpenCode 斜杠命令（/remember /recall /memory）
     ├── memory-template/  新建 memory 根时放的 README
-    ├── tests/            92 个测试（node:test，临时目录 fixture）
+    ├── tests/            93 个测试（node:test，临时目录 fixture）
     ├── install.ps1       OpenCode 安装/卸载脚本（Windows，脚本形式）
     ├── install.sh        OpenCode 安装/卸载脚本（Linux / macOS，脚本形式）
     └── test.ps1          一键测试
@@ -124,7 +129,7 @@ node dist/cli.js uninstall --purge-data     # 连记忆目录一起删
 
 脚本等价写法：`.\v0.3\install.ps1 -Uninstall [-PurgeData]` / `./v0.3/install.sh --uninstall [--purge-data]`。
 
-卸载会删：插件目录、三个斜杠命令、`AGENTS.md` 里那段记忆策略（你自己的其他内容保留）；**默认保留记忆数据**（会打印路径）；加 `--purge-data` / `-PurgeData` 才删记忆目录。
+卸载会删：插件目录、三个斜杠命令、`AGENTS.md` 里那段记忆策略（你自己的其他内容保留）；如果 `AGENTS.md` 删完是空的、或 `commands/` / `plugins/` 目录变空，也会一并删掉（不会动你的其他文件）。**默认保留记忆数据**（会打印路径）；加 `--purge-data` / `-PurgeData` 才删 `<config>/memory`——存在别处的记忆（`AGENT_MEMORY_HOME`、项目里的 `.agent-memory` / `.opencode/memory`）不会被碰。
 
 ### B. 任意 MCP 宿主（Claude Code / Codex / Cursor …）
 
@@ -283,7 +288,7 @@ OpenCode 插件选项（在 `opencode.json` 里用对象形式传）：
 ```bash
 npm install              # 开发依赖（TypeScript、@types/node）—— 仅构建用
 npm run build            # 编译 v0.3/core + adapters/mcp + cli → dist/
-node --test v0.3/tests   # 92 个用例；node:test + 临时目录 fixture，不碰真实记忆
+node --test v0.3/tests   # 93 个用例；node:test + 临时目录 fixture，不碰真实记忆
 ```
 
 发布包**运行时零依赖**。Windows 也可以用 `powershell -ExecutionPolicy Bypass -File .\v0.3\test.ps1`（或 `pwsh -File .\v0.3\test.ps1`）。

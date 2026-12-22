@@ -245,6 +245,12 @@ uninstall_all() {
   else
     echo "  [skip] plugin not found: $PLUGIN_DIR"
   fi
+  # remove the plugins directory if it is now empty (only if empty - user files are never touched)
+  PLUGINS_DIR="$CONFIG_DIR/plugins"
+  if [ -d "$PLUGINS_DIR" ] && [ -z "$(ls -A "$PLUGINS_DIR" 2>/dev/null)" ]; then
+    rmdir "$PLUGINS_DIR"
+    echo "  [ok] removed empty dir -> $PLUGINS_DIR"
+  fi
 
   # 2. commands (only the three files we install)
   removed_commands=""
@@ -259,12 +265,22 @@ uninstall_all() {
   else
     echo "  [skip] no global-memory commands found in $COMMANDS_DIR"
   fi
+  if [ -d "$COMMANDS_DIR" ] && [ -z "$(ls -A "$COMMANDS_DIR" 2>/dev/null)" ]; then
+    rmdir "$COMMANDS_DIR"
+    echo "  [ok] removed empty dir -> $COMMANDS_DIR"
+  fi
 
   # 3. AGENTS.md marker section (markers included; other content kept)
   if [ -f "$AGENTS_PATH" ]; then
     if has_begin_marker "$AGENTS_PATH"; then
       remove_agents_section "$AGENTS_PATH"
-      echo "  [ok] removed global-memory section from AGENTS.md"
+      if [ -s "$AGENTS_PATH" ]; then
+        echo "  [ok] removed global-memory section from AGENTS.md"
+      else
+        # the file only held our section - delete it to leave no residue
+        rm -f "$AGENTS_PATH"
+        echo "  [ok] removed global-memory section from AGENTS.md (empty file deleted)"
+      fi
     else
       echo "  [skip] no global-memory section markers in AGENTS.md"
     fi

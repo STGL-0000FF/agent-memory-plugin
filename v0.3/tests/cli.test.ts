@@ -152,7 +152,9 @@ test("installOpenCode: 拷贝 TS 源码、合并 AGENTS、命令、记忆模板�
 
     // AGENTS.md merged: user content kept, policy markers added
     const agents = await readUtf8(join(configDir, "AGENTS.md"))
-    const policy = (await readUtf8(join(V03_DIR, "instructions", "AGENTS.md"))).trimEnd()
+    const policy = (await readUtf8(join(V03_DIR, "instructions", "AGENTS.md")))
+      .replace(/\r\n?/g, "\n")
+      .trimEnd()
     assert.ok(agents.startsWith("# My own rules\nkeep me\n\n"))
     assert.ok(agents.includes(policy))
 
@@ -235,14 +237,41 @@ test("uninstallOpenCode: purgeData 删除 memory 目录；缺失目标时安全�
     const result = uninstallOpenCode({ configDir, purgeData: true, log: noopLog })
     assert.equal(result.memoryPurged, true)
     assert.equal(existsSync(join(configDir, "memory")), false)
-    assert.equal(existsSync(join(configDir, "AGENTS.md")), true)
-    assert.equal(await readUtf8(join(configDir, "AGENTS.md")), "")
+    // a fresh install leaves nothing behind: empty AGENTS.md and empty dirs are removed too
+    assert.equal(existsSync(join(configDir, "AGENTS.md")), false)
+    assert.equal(existsSync(join(configDir, "commands")), false)
+    assert.equal(existsSync(join(configDir, "plugins")), false)
 
     const second = uninstallOpenCode({ configDir, purgeData: true, log: noopLog })
     assert.equal(second.pluginRemoved, false)
     assert.deepEqual(second.removedCommands, [])
     assert.equal(second.agentsSectionRemoved, false)
     assert.equal(second.memoryPurged, false)
+  } finally {
+    await cleanup()
+  }
+})
+
+test("uninstallOpenCode: 新建安装后卸载（保留 memory）也不留空 AGENTS.md 与空目录", async () => {
+  const { dir, cleanup } = await makeTempDir("gm-cli-clean-")
+  try {
+    const configDir = join(dir, "opencode")
+    installOpenCode({ configDir, sourceDir: V03_DIR, log: noopLog })
+    assert.equal(existsSync(join(configDir, "AGENTS.md")), true)
+
+    const result = uninstallOpenCode({ configDir, log: noopLog })
+    assert.equal(result.pluginRemoved, true)
+    assert.equal(result.agentsSectionRemoved, true)
+    assert.equal(result.memoryPurged, false)
+    assert.equal(existsSync(join(configDir, "AGENTS.md")), false)
+    assert.equal(existsSync(join(configDir, "commands")), false)
+    assert.equal(existsSync(join(configDir, "plugins")), false)
+    assert.equal(existsSync(join(configDir, "memory")), true)
+
+    // after --purge-data the config dir only contains what the user had before (here: nothing new)
+    uninstallOpenCode({ configDir, purgeData: true, log: noopLog })
+    assert.equal(existsSync(join(configDir, "memory")), false)
+    assert.deepEqual(await listNames(configDir), [])
   } finally {
     await cleanup()
   }
@@ -304,6 +333,9 @@ test("dist/cli.js: install / uninstall --purge-data 在临时目录端到端可�
     assert.equal(uninstall.status, 0, uninstall.stderr)
     assert.match(uninstall.stdout, /\[keep\] memory data kept/)
     assert.equal(existsSync(join(configDir, "plugins", "global-memory")), false)
+    assert.equal(existsSync(join(configDir, "plugins")), false)
+    assert.equal(existsSync(join(configDir, "commands")), false)
+    assert.equal(existsSync(join(configDir, "AGENTS.md")), false)
     assert.equal(existsSync(join(configDir, "memory")), true)
 
     const purge = spawnSync(
