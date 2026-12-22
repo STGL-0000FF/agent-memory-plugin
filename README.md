@@ -288,7 +288,7 @@ OpenCode plugin options (object form in `opencode.json`):
 ```bash
 npm install              # dev dependencies (TypeScript, @types/node) — build only
 npm run build            # compile v0.3/core + adapters/mcp + cli → dist/
-node --test v0.3/tests   # 93 tests, node:test + temp-dir fixtures, no real data touched
+node --test "v0.3/tests/*.test.ts"   # 93 tests, node:test + temp-dir fixtures, no real data touched
 ```
 
 The published package has **zero runtime dependencies**. Windows: `powershell -ExecutionPolicy Bypass -File .\v0.3\test.ps1` (or `pwsh -File .\v0.3\test.ps1`).

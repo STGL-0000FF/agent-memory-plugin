@@ -33,7 +33,7 @@
 ### 卸载彻底性 + CI（2026-12-22 补）
 - **卸载清理**（CLI / `install.ps1` / `install.sh` 一致）：删完 `AGENTS.md` 标记段后若文件为空，连文件一起删；`commands/`、`plugins/` 目录变空时删掉空目录；非空目录与用户文件不动。`--purge-data` 仍只删 `<config>/memory`（`AGENT_MEMORY_HOME`、项目层记忆不碰）。
 - **修 `mergeAgentsPolicy` 的 CRLF 膨胀**：策略源是 CRLF（Windows 检出）时，先归一成 `\n` 再按目标文件 EOL 输出，重复安装不再出现 `\r\r\n`。
-- **CI**：新增 `.github/workflows/test.yml`（Ubuntu / Windows × Node 22 / 24：`npm ci` → `npm run build` → `node --test v0.3/tests`）；README 加 tests / Node / license badges；仓库 topics 与简介补充 MCP 说明。
+- **CI**：新增 `.github/workflows/test.yml`（Ubuntu / Windows × Node 22 / 24：`npm ci` → `npm run build` → `node --test "v0.3/tests/*.test.ts"`）；README 加 tests / Node / license badges；仓库 topics 与简介补充 MCP 说明。测试脚本同步改为 glob（Node 22 的 `node --test <目录>` 不认目录，需用通配）。
 - **测试**：93 个（新增 1 个卸载清理用例）。
 
 ### 说明

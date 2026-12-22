@@ -288,7 +288,7 @@ OpenCode 插件选项（在 `opencode.json` 里用对象形式传）：
 ```bash
 npm install              # 开发依赖（TypeScript、@types/node）—— 仅构建用
 npm run build            # 编译 v0.3/core + adapters/mcp + cli → dist/
-node --test v0.3/tests   # 93 个用例；node:test + 临时目录 fixture，不碰真实记忆
+node --test "v0.3/tests/*.test.ts"   # 93 个用例；node:test + 临时目录 fixture，不碰真实记忆
 ```
 
 发布包**运行时零依赖**。Windows 也可以用 `powershell -ExecutionPolicy Bypass -File .\v0.3\test.ps1`（或 `pwsh -File .\v0.3\test.ps1`）。

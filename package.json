@@ -33,7 +33,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "prepack": "npm run build",
-    "test": "node --test v0.3/tests"
+    "test": "node --test \"v0.3/tests/*.test.ts\""
   },
   "repository": {
     "type": "git",
