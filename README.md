@@ -1,6 +1,8 @@
-# OpenCode Global Memory
+# Agent Memory Plugin（global-memory）
 
-给 [OpenCode](https://opencode.ai) 用的**两级长期记忆插件**：全局记忆（所有项目共享）+ 项目记忆（只对当前仓库生效）。纯 markdown 落盘、零外部依赖、本地优先——模型自己决定「记不记 / 记哪层 / 查不查」，插件只负责让这些判断变得便宜。
+一个**通用智能体长期记忆插件**：全局记忆（所有项目共享）+ 项目记忆（只对当前工作目录生效）。纯 markdown 落盘、零外部依赖、本地优先——模型自己决定「记不记 / 记哪层 / 查不查」，插件只负责让这些判断变得便宜。
+
+> 当前状态：**核心与宿主无关**（`types / text / storage / search / domain / review / source` 都是纯 Node 模块，只读写 markdown）；**自带 OpenCode 适配**（`plugin/global-memory/index.ts` 把核心注册成 9 个工具 + 3 个钩子）。理论上可接入任何支持「工具调用 + 系统提示 / 生命周期钩子」的 agent（OpenCode、Claude Code、Codex 等）；其他宿主适配（例如 MCP server）尚未实现，欢迎 PR。
 
 > 仓库里有两个版本：
 > - **`v0.1/`**（2026-10，单文件版，已归档）
@@ -27,7 +29,13 @@
 
 历史细节见 [CHANGELOG.md](./CHANGELOG.md)。
 
-## 快速开始（v0.2）
+## 宿主与通用性
+
+- **核心（与宿主无关）**：v0.2 的 `types / text / storage / search / domain / review / source` 只用 Node 标准库（`node:fs` / `node:path` / `node:crypto` 等），不依赖任何 OpenCode API；数据全是本机 markdown 文件。
+- **当前适配器**：`plugin/global-memory/index.ts` 用 OpenCode V2 插件 API 把核心暴露成 `memory` 命名空间下的 9 个工具，并挂 3 个钩子（prompt / context / compaction）；`instructions/AGENTS.md` 与 `commands/` 是 OpenCode 的提示策略与斜杠命令集成。
+- **接别的宿主**：把核心包一层新适配器即可——例如做一个 MCP server（`save/search/read/list/map/delete/move/audit/review` 作为 MCP 工具），再把策略文本注入宿主的系统提示/规则文件（如 `CLAUDE.md` / `AGENTS.md`）。目前仓库里**只带 OpenCode 适配**。
+
+## 快速开始（v0.2 · OpenCode 适配）
 
 环境：OpenCode 2.x（使用 V2 插件 API）。运行时是 OpenCode 自带的 Bun，不需要另装 Node；只有跑测试才需要 Node 22.6+。
 
