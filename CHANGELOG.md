@@ -35,6 +35,7 @@
 - **修 `mergeAgentsPolicy` 的 CRLF 膨胀**：策略源是 CRLF（Windows 检出）时，先归一成 `\n` 再按目标文件 EOL 输出，重复安装不再出现 `\r\r\n`。
 - **CI**：新增 `.github/workflows/test.yml`（Ubuntu / Windows × Node 22 / 24：`npm ci` → `npm run build` → `node --test "v0.3/tests/*.test.ts"`）；README 加 tests / Node / license badges；仓库 topics 与简介补充 MCP 说明。测试脚本同步改为 glob（Node 22 的 `node --test <目录>` 不认目录，需用通配）。
 - **测试**：93 个（新增 1 个卸载清理用例）。
+- **README 补全**（双语同步）：MCP 的 `env` 显式配置示例（`.mcp.json` / Codex TOML）、从 v0.2 升级说明（沿用旧数据、自动清旧模块）、卸载后重启提示、`npm test` 用法、新增「排错 / Troubleshooting」小节（Node 过旧的 `.ts` 报错、MCP 宿主看不到工具、OpenCode 看不到工具、项目目录识别）。
 
 ### 说明
 - `v0.1/`、`v0.2/` 目录保持原样（历史版本）。

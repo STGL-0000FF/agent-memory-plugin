@@ -90,7 +90,7 @@ node dist/cli.js --version      # 0.3.0
 
 > **No clone?** With `git` + Node ≥18, npm's git support can run the CLI straight from GitHub (the first run is slower — npm prepares a temporary build environment): `npx -y github:STGL-0000FF/agent-memory-plugin --version`.
 >
-> **Running from source instead of `dist/`:** `v0.3/adapters/mcp/server.ts` and the tests need **Node ≥22.18 or 23+** (native TypeScript type stripping, tested on Node 26). `SyntaxError` / `Unknown file extension ".ts"` means your Node is too old — upgrade Node (nvm-windows / fnm / official installer) or just use the `dist/` files above. The OpenCode adapter runs inside OpenCode's own Bun runtime and needs no separate Node.
+> **Running from source instead of `dist/`:** `v0.3/adapters/mcp/server.ts` and the tests need **Node ≥22.18 or 23+** (native TypeScript type stripping; CI runs the tests on Node 22 & 24, also tested on Node 26). `SyntaxError` / `Unknown file extension ".ts"` means your Node is too old — upgrade Node (nvm-windows / fnm / official installer) or just use the `dist/` files above. The OpenCode adapter runs inside OpenCode's own Bun runtime and needs no separate Node.
 
 ### A. OpenCode
 
@@ -106,6 +106,8 @@ Or without cloning: `npx -y github:STGL-0000FF/agent-memory-plugin install`
 The installer copies `core/` + `adapters/opencode/` to `~/.config/opencode/plugins/global-memory/` and writes the entry `index.ts`; removes old v0.2 root modules if present; merges `instructions/AGENTS.md` into `~/.config/opencode/AGENTS.md` **between markers** (other instructions kept); copies `commands/*.md` to `~/.config/opencode/commands/`; creates the memory root and its README.
 
 Options: `--config-dir <dir>` — default `${XDG_CONFIG_HOME:-~/.config}/opencode` on Linux/macOS and `%USERPROFILE%\.config\opencode` on Windows.
+
+**Upgrading from v0.2:** run the same v0.3 install command. Existing memory data (`~/.config/opencode/memory`, `projects.json`, `review-state.json`) is reused, and old v0.2 root modules in the plugin directory are removed automatically.
 
 **Script form (same behavior):**
 
@@ -129,7 +131,7 @@ node dist/cli.js uninstall --purge-data     # also delete the memory directory
 
 Script equivalents: `.\v0.3\install.ps1 -Uninstall [-PurgeData]` / `./v0.3/install.sh --uninstall [--purge-data]`.
 
-Uninstall removes the plugin directory, the three slash commands, and the memory-policy block in `AGENTS.md`; an empty `AGENTS.md` and empty `commands/` / `plugins/` dirs are deleted too (other user files are never touched). **Memory data is kept by default** (its path is printed); `--purge-data` deletes `<config>/memory` only — memory stored elsewhere (`AGENT_MEMORY_HOME`, project `.agent-memory` / `.opencode/memory`) is never touched.
+Uninstall removes the plugin directory, the three slash commands, and the memory-policy block in `AGENTS.md`; an empty `AGENTS.md` and empty `commands/` / `plugins/` dirs are deleted too (other user files are never touched). **Memory data is kept by default** (its path is printed); `--purge-data` deletes `<config>/memory` only — memory stored elsewhere (`AGENT_MEMORY_HOME`, project `.agent-memory` / `.opencode/memory`) is never touched. Then run `opencode service restart` so OpenCode drops the tools.
 
 ### B. Any MCP host (Claude Code, Codex, Cursor, …)
 
@@ -191,6 +193,25 @@ Optional environment (in `.mcp.json` put them under `"env": { ... }`; in Codex T
 | `AGENT_MEMORY_HOME` | global memory root (shared across hosts/projects) | legacy `~/.config/opencode/memory` if it exists, else `~/.agent-memory` |
 | `AGENT_MEMORY_PROJECT_DIR` | project directory for the project tier | auto-detected (see below) |
 | `OPENCODE_GLOBAL_MEMORY_DIR` | legacy v0.2 env (still honoured) | — |
+
+Example with explicit paths (`.mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "agent-memory": {
+      "command": "node",
+      "args": ["/absolute/path/to/agent-memory-plugin/dist/adapters/mcp/server.js"],
+      "env": {
+        "AGENT_MEMORY_HOME": "/absolute/path/to/my-memory",
+        "AGENT_MEMORY_PROJECT_DIR": "/absolute/path/to/project"
+      }
+    }
+  }
+}
+```
+
+Codex (`~/.codex/config.toml`): add `env = { AGENT_MEMORY_HOME = "C:/path/to/my-memory" }` under the `[mcp_servers.agent-memory]` table.
 
 **Project directory detection** (first match wins): `--project <dir>` CLI arg → `AGENT_MEMORY_PROJECT_DIR` env → **MCP roots** (the server asks the client for its workspace roots after `initialize`, best effort, 1.5s timeout) → `process.cwd()`. So in most hosts it works with zero configuration; if your host doesn't report roots or launches the server from the wrong directory, set `AGENT_MEMORY_PROJECT_DIR`.
 
@@ -288,10 +309,17 @@ OpenCode plugin options (object form in `opencode.json`):
 ```bash
 npm install              # dev dependencies (TypeScript, @types/node) — build only
 npm run build            # compile v0.3/core + adapters/mcp + cli → dist/
-node --test "v0.3/tests/*.test.ts"   # 93 tests, node:test + temp-dir fixtures, no real data touched
+npm test                 # 93 tests (node --test "v0.3/tests/*.test.ts"), temp-dir fixtures, no real data touched
 ```
 
-The published package has **zero runtime dependencies**. Windows: `powershell -ExecutionPolicy Bypass -File .\v0.3\test.ps1` (or `pwsh -File .\v0.3\test.ps1`).
+The package has **zero runtime dependencies** (nothing is installed at runtime). Windows: `powershell -ExecutionPolicy Bypass -File .\v0.3\test.ps1` (or `pwsh -File .\v0.3\test.ps1`).
+
+## Troubleshooting
+
+- **`SyntaxError` / `Unknown file extension ".ts"`** when starting the MCP server or the tests → your Node is too old for the TypeScript source (`v0.3/*.ts`). Use the prebuilt `dist/` files (Node ≥18) or upgrade to Node ≥22.18 / 23+.
+- **MCP host lists no tools** → check the host's MCP log (the server logs to stderr). With the `npx github:` variant the first launch can take ~20 s while npm prepares the package; run `npx -y github:STGL-0000FF/agent-memory-plugin --version` once in a terminal first, or use the cloned `dist/` path (starts instantly).
+- **OpenCode doesn't show the memory tools** → run `opencode service restart`; confirm `~/.config/opencode/plugins/global-memory/index.ts` exists and that `~/.config/opencode/AGENTS.md` contains the `<!-- global-memory:begin -->` … `<!-- global-memory:end -->` block; check the OpenCode log for `[global-memory] v0.3.0 loaded`.
+- **Project memory lands in the wrong folder** (MCP hosts) → set `AGENT_MEMORY_PROJECT_DIR` (or pass `--project <dir>`) explicitly.
 
 ## Privacy & safety
 
