@@ -9,12 +9,18 @@
   - `core/`：宿主无关核心 —— `types / text / storage / search / domain / review / source`（与 v0.2 逐字节相同）+ `ops.ts`（9 个工具逻辑从 `index.ts` 抽出）+ `api.ts`（`createMemory(layout)` 统一 API）+ `tools.ts`（共享工具 schema/描述）+ `layout.ts`（路径解析）。
   - `adapters/opencode/`：OpenCode V2 插件壳（9 个工具 + 3 个钩子），行为与 v0.2 完全一致（逐调用差分 106 项检查 0 差异）。
   - `adapters/mcp/`：零依赖 stdio MCP server（JSON-RPC：initialize / tools/list / tools/call / ping；9 个 `memory_*` 工具；带 instructions 策略）→ Claude Code / Codex / Cursor 等任何支持 MCP 的宿主可直接接。
-  - `install.ps1`：OpenCode 安装适配新布局（`core\` + `adapters\opencode\` + 生成的入口 `index.ts`）；`test.ps1` / `tests/` 76 个测试（原 68 迁移 + api 3 + layout 3 + mcp 2）。
+  - `install.ps1`：OpenCode 安装适配新布局（`core\` + `adapters\opencode\` + 生成的入口 `index.ts`）；`install.sh`（Linux/macOS 对等）；`test.ps1` / `tests/` **79 个测试**（原 68 迁移 + api 3 + layout 3 + mcp 5）。
 - **路径解析**（`core/layout.ts`）：
   - 全局：显式 option > `AGENT_MEMORY_HOME` > 旧 `OPENCODE_GLOBAL_MEMORY_DIR` > `~/.config/opencode/memory`（存在则沿用）> `~/.agent-memory`。
   - 项目：显式 > `AGENT_MEMORY_PROJECT_DIR` / cwd；`<项目>/.opencode/memory` 存在则沿用，否则 `<项目>/.agent-memory`。
 - **双语 README**：`README.md`（English）+ `README.zh-CN.md`（简体中文），顶部互链。
 - `PLUGIN_VERSION` 升到 `0.3.0`。
+
+### 安装体验（2026-12-22 补）
+- **安装/卸载脚本**：`install.sh`（Linux / macOS，bash）+ `install.ps1`（Windows，PowerShell）对等 —— 安装 / 原地升级 / `--uninstall` / `-Uninstall` 卸载（删插件目录、3 个斜杠命令、`AGENTS.md` 标记段，其余内容保留；**默认保留 memory 数据**，加 `--purge-data` / `-PurgeData` 才删记忆目录）；安装时清理 v0.2 根目录旧模块。
+- **MCP server 自动配置**：项目目录按 `--project` > `AGENT_MEMORY_PROJECT_DIR` > **MCP roots/list**（向客户端要工作区根，1.5s 超时）> cwd 自动识别；首次调用时自动 `ensureReviewState` + `registerProject`（纯 MCP 用户也会生成 `projects.json` / `review-state.json`）。
+- **策略文件宿主中立**：`instructions/AGENTS.md` 不再写死 `~/.config/opencode/memory`、`.opencode/memory`、`.gitignore` 等 OpenCode 专属措辞，改为通用描述。
+- **双语 README 补全**：能力对比表（OpenCode 9 工具 + 3 钩子 vs MCP 9 工具、无自动热层/提醒）、MCP 的 `env` 配置示例、自动识别说明、装完验证步骤、Node ≥22.18 要求与排错、卸载/升级说明、Windows 路径示例、MCP 工具名前缀提示。
 
 ### 说明
 - `v0.1/`、`v0.2/` 目录保持原样（历史版本）。

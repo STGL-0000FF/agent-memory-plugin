@@ -4,32 +4,42 @@
 
 A **host-agnostic long-term memory plugin for coding agents**: global memory (shared across projects) + project memory (scoped to the current workspace). Plain Markdown on disk, zero external dependencies, local-first — the model decides *what to remember, which tier, and when to look things up*; the plugin only makes those decisions cheap.
 
-> **v0.3** = universal core + adapters. The core is pure Node.js (only reads/writes Markdown files) and knows nothing about any host; adapters expose it to specific agents:
-> - **OpenCode** adapter (V2 plugin API): 9 tools + 3 hooks (hot layer, reminder, compaction)
-> - **MCP** adapter: stdio MCP server exposing the same 9 tools (`memory_*`) — use it from Claude Code, Codex, or any MCP-capable agent.
->
-> Other hosts: add a thin adapter; the core stays the same.
+> **Use `v0.3`** (current). `v0.1` / `v0.2` are kept for history.
+> - `v0.3` = host-agnostic `core/` + adapters: **OpenCode** (9 tools + 3 hooks) and **MCP** (9 tools; works with Claude Code, Codex, or any MCP-capable agent).
+
+## What's in each host
+
+| Capability | OpenCode adapter | MCP adapter |
+|---|---|---|
+| 9 memory tools (`memory_*`) | ✅ | ✅ |
+| Hot-layer title injection (`pinned`) | ✅ automatic (context hook) | ❌ titles are not auto-injected |
+| Due-review reminder | ✅ automatic (context hook) | ❌ call `memory_review` yourself |
+| Prompt hook for "记住 / remember" | ✅ | ❌ |
+| Compaction reminder | ✅ | ❌ |
+| Project directory detection | OpenCode session location | MCP roots → cwd (or `--project` / `AGENT_MEMORY_PROJECT_DIR`) |
+
+The core is identical in both; only the automatic hooks are OpenCode-specific (they need a host hook API). On MCP hosts, the model still has all 9 tools and the memory policy text.
 
 ## Versions
 
 | Version | When | Shape | Notes |
 |---|---|---|---|
-| `v0.1` | 2026-10 | single file `plugin/global-memory/index.ts` (~1,750 lines) | initial version (8 tools, two tiers, two-stage search, domain facets, 3 edge types) — archived |
+| `v0.1` | 2026-10 | single file `plugin/global-memory/index.ts` (~1,750 lines) | initial version — archived |
 | `v0.2` | 2026-12 | 8 modules + 68 tests | OpenCode-only: modularization, domain guardrails, summaries, `memory_review`, evidence chain, hot-layer budget |
-| **`v0.3`** | 2026-12 | **`core/` + `adapters/opencode` + `adapters/mcp` + 76 tests** | **current**: host-agnostic core, MCP adapter for any MCP host, OpenCode adapter unchanged in behavior, unified path resolution |
+| **`v0.3`** | 2026-12 | **`core/` + `adapters/opencode` + `adapters/mcp` + 79 tests** | **current**: host-agnostic core, MCP adapter, OpenCode adapter (same behavior), auto path detection, install/uninstall scripts |
 
-See [CHANGELOG.md](./CHANGELOG.md).
+See [CHANGELOG.md](./CHANGELOG.md) for details.
 
 ## Features
 
-- **Two tiers**: `global` (shared across projects) / `project` (per workspace).
+- **Two tiers**: `global` (shared across projects) / `project` (per workspace, `.opencode/memory` or `.agent-memory`).
 - **Two-stage retrieval**: `memory_search` returns titles only by default; `snippet:true` adds a 160-char digest; read full bodies with `memory_read` (or `full:true`).
 - **Hot layer (pinned)**: only *titles* are always injected, never bodies. Manual pins are always shown and don't consume quota; auto pins (from `memory_review`) have their own budget (≤8 items / 800 chars) and get promoted/demoted/displaced by recent usage.
 - **Automatic domain facets**: flat entries + open-ended domains; on write, a domain is picked by tag seeds → content tf-idf centroid → new domain (with guardrails, Chinese domains supported).
-- **Three edge kinds**: `supersedes` (version chain for updated facts), `covers` (domain summary → entries), `related` (weak link).
+- **Three edge kinds**: `supersedes` (version chain), `covers` (summary → entries), `related` (weak link).
 - **Domain summaries**: `type: summary` + `covers`; searches promote the summary of a hit domain; reads warn when a summary is stale.
-- **Periodic review** (`memory_review`): usage-based pin/unpin, forget-by-archiving (recoverable, never permanent), near-duplicate merge, orphan-domain merge, cross-project promotion, summary checks; `dry_run` preview available.
-- **Evidence chain**: `source` + `sha256` + snapshot (≤5 MB) → warns when the source changed / is missing (snapshot still available) / cannot be verified.
+- **Periodic review** (`memory_review`): usage-based pin/unpin, forgetting by archiving (recoverable, never permanent), near-duplicate merge, orphan-domain merge, cross-project promotion, summary checks; `dry_run` preview.
+- **Evidence chain**: `source` + `sha256` + snapshot (≤5 MB) → warns when the source changed / is missing (snapshot available) / cannot be verified.
 - **Safe by default**: id whitelist + path containment; deletion goes to `archive/` unless `permanent:true`; atomic writes (tmp + rename); read-only operations never create directories.
 
 ## Repository layout
@@ -44,19 +54,24 @@ agent-memory-plugin/
     ├── adapters/
     │   ├── opencode/      OpenCode V2 plugin (9 tools + prompt/context/compaction hooks)
     │   └── mcp/           stdio MCP server (zero-dependency JSON-RPC)
-    ├── instructions/      memory policy text (paste into AGENTS.md / CLAUDE.md)
+    ├── instructions/      memory policy text (paste into AGENTS.md / CLAUDE.md; Chinese)
     ├── commands/          OpenCode slash commands (/remember /recall /memory)
     ├── memory-template/   README placed in a new memory root
-    ├── tests/             76 tests (node:test, temp-dir fixtures)
-    ├── install.ps1        OpenCode installer (Windows / PowerShell)
+    ├── tests/             79 tests (node:test, temp-dir fixtures)
+    ├── install.ps1        OpenCode installer / uninstaller for Windows
+    ├── install.sh         OpenCode installer / uninstaller for Linux & macOS
     └── test.ps1           test runner
 ```
 
 ## Quick start — v0.3
 
-Requirements: **Node.js with native TypeScript support** for the MCP server and tests (tested on Node 26; Node ≥22.18/23+ works). OpenCode adapter runs inside OpenCode's own Bun runtime — no extra Node needed there.
+Requirements: for the **MCP server** and tests you need **Node.js with native TypeScript type stripping** — Node **≥22.18 or 23+** (tested on Node 26). The OpenCode adapter runs inside OpenCode's own Bun runtime and needs no separate Node.
+
+> Troubleshooting: `SyntaxError` / `Unknown file extension ".ts"` when starting the MCP server means your Node is too old. Upgrade Node (e.g. via nvm-windows / fnm / official installer) to 22.18+ or 23+.
 
 ### A. OpenCode
+
+**Windows (PowerShell):**
 
 ```powershell
 cd v0.3
@@ -65,18 +80,44 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 opencode service restart
 ```
 
-What `install.ps1` does: copies `core/` + `adapters/opencode/` into `%USERPROFILE%\.config\opencode\plugins\global-memory\` and writes the entry `index.ts`; merges `instructions/AGENTS.md` into `~/.config/opencode/AGENTS.md` **between markers** (your other instructions are kept); copies `commands/*.md` to `~/.config/opencode/commands/`; creates the memory root and its README. Optional: `-ConfigDir "D:\some\opencode"`.
+**Linux / macOS (bash):**
+
+```bash
+cd v0.3
+./install.sh
+opencode service restart
+```
+
+The installer copies `core/` + `adapters/opencode/` to `~/.config/opencode/plugins/global-memory/` and writes the entry `index.ts`; removes old v0.2 root modules if present; merges `instructions/AGENTS.md` into `~/.config/opencode/AGENTS.md` **between markers** (other instructions kept); copies `commands/*.md` to `~/.config/opencode/commands/`; creates the memory root and its README.
+
+Options: `-ConfigDir <dir>` (PowerShell) / `--config-dir <dir>` (bash) — default `${XDG_CONFIG_HOME:-~/.config}/opencode`.
+
+**Uninstall (clean):**
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -Uninstall
+# if you also want to delete the memory data:  ... -Uninstall -PurgeData
+```
+
+```bash
+./install.sh --uninstall
+# if you also want to delete the memory data:  ./install.sh --uninstall --purge-data
+```
+
+Uninstall removes the plugin directory, the three slash commands, and the memory-policy block in `AGENTS.md`; **memory data is kept by default** (its path is printed).
 
 ### B. Any MCP host (Claude Code, Codex, Cursor, …)
 
-The MCP server is a single command (stdio):
+The MCP server is a single stdio command:
 
 ```
 node /absolute/path/to/agent-memory-plugin/v0.3/adapters/mcp/server.ts
 ```
 
-1. Point your host at that command (examples below; check your host's current docs for exact config syntax — these are written from official docs and have **not been verified against live Claude Code / Codex** yet).
-2. Append the memory policy to your host's rules file so the model knows how to use the tools: copy the contents of [`v0.3/instructions/AGENTS.md`](./v0.3/instructions/AGENTS.md) into `CLAUDE.md` (Claude Code) or `AGENTS.md` (Codex / others).
+On Windows use an absolute path in the JSON/TOML config with forward slashes (`C:/path/to/...`) or escaped backslashes.
+
+1. Add the server to your host's MCP config (examples below — check your host's current docs for exact syntax; these are written from official docs and have **not been verified on live Claude Code / Codex**).
+2. Make the model aware of the policy: copy the contents of [`v0.3/instructions/AGENTS.md`](./v0.3/instructions/AGENTS.md) into `CLAUDE.md` (Claude Code) or `AGENTS.md` (Codex / others).
 
 Claude Code (project `.mcp.json`):
 
@@ -99,17 +140,33 @@ command = "node"
 args = ["/absolute/path/to/agent-memory-plugin/v0.3/adapters/mcp/server.ts"]
 ```
 
-Environment variables (all adapters):
+Optional environment (in `.mcp.json` put them under `"env": { ... }`; in Codex TOML under the same table as `env = { ... }`):
 
 | Variable | Meaning | Default |
 |---|---|---|
 | `AGENT_MEMORY_HOME` | global memory root (shared across hosts/projects) | legacy `~/.config/opencode/memory` if it exists, else `~/.agent-memory` |
-| `AGENT_MEMORY_PROJECT_DIR` | project directory for the project tier (MCP) | process cwd |
-| `OPENCODE_GLOBAL_MEMORY_DIR` | legacy env from v0.2 (still honoured) | — |
+| `AGENT_MEMORY_PROJECT_DIR` | project directory for the project tier | auto-detected (see below) |
+| `OPENCODE_GLOBAL_MEMORY_DIR` | legacy v0.2 env (still honoured) | — |
 
-> Sharing one memory across agents: point every host at the same `AGENT_MEMORY_HOME`. Projects keep their own tier in `<project>/.opencode/memory` if that directory already exists (backward compatible), otherwise `<project>/.agent-memory`.
+**Project directory detection** (first match wins): `--project <dir>` CLI arg → `AGENT_MEMORY_PROJECT_DIR` env → **MCP roots** (the server asks the client for its workspace roots after `initialize`, best effort, 1.5s timeout) → `process.cwd()`. So in most hosts it works with zero configuration; if your host doesn't report roots or launches the server from the wrong directory, set `AGENT_MEMORY_PROJECT_DIR`.
 
-### C. v0.1 / v0.2
+**Uninstall:** remove the `agent-memory` entry from your MCP config and the policy text from `CLAUDE.md` / `AGENTS.md`. Memory data lives in the global root above (default `~/.agent-memory` or legacy `~/.config/opencode/memory`) and `<project>/.agent-memory` (or `.opencode/memory`) — delete them yourself if you want it gone.
+
+**Notes for MCP hosts:**
+- OpenCode hooks don't exist here: pinned titles are not auto-injected and the due-review reminder won't fire. Call `memory_map` / `memory_search` explicitly, and run `memory_review` yourself periodically.
+- Claude Code prefixes MCP tool names (`mcp__agent-memory__memory_save` etc.); the policy refers to them as `memory_save` — the model adapts to the actual tool names.
+- Policy text and tool descriptions are Chinese-first for now (the repo README is bilingual; an English policy is welcome as a PR).
+
+### C. Verify it works
+
+After installing (either host), in a chat with the agent:
+
+1. Say: `记住：这是一条记忆插件测试` (or in English: ask it to call `memory_save` with a test entry).
+2. Ask: `你还记得刚才那条测试吗？` (or ask it to call `memory_search` for "测试").
+3. Check the files: a new `.md` appears under `entries/` in the global memory root (default `~/.agent-memory` or legacy `~/.config/opencode/memory`) or under `<project>/.agent-memory/entries/` (or `.opencode/memory/entries/`); `INDEX.md` / `INDEX.jsonl` list it.
+4. Delete the test entry afterwards (or call `memory_delete` on its id).
+
+### D. v0.1 / v0.2
 
 ```powershell
 cd v0.2    # or v0.1
@@ -133,7 +190,7 @@ v0.2 is OpenCode-only; v0.1 is the original single-file version.
 | `memory_audit` | Health check: tiers/hot layer, staleness, untagged, near-duplicates, usage, orphan tmp, index consistency, broken entries, id mismatch, summaries, domain health, source verification |
 | `memory_review` | Periodic review: usage-driven pins, forgetting (archive), duplicate merge, orphan domain merge, cross-project promotion, summary checks; writes `reviews/*.md`; `dry_run` preview |
 
-OpenCode adapter also registers 3 hooks: **prompt** (appends a conditional "save this" instruction when the user says "记住 / remember"; appends a "recall first" hint for "你还记得…"), **context** (hot layer titles + due-review reminder), **compaction** (reminds to keep key decisions).
+The OpenCode adapter also registers 3 hooks: **prompt** ("记住 / remember" → append a conditional save instruction; "你还记得…" → append a recall hint), **context** (hot layer titles + due-review reminder), **compaction** (remind to keep key decisions).
 
 ## Data model (frontmatter)
 
@@ -186,7 +243,7 @@ OpenCode plugin options (object form in `opencode.json`):
 
 ```bash
 cd v0.3
-node --test tests        # 76 tests, node:test + temp-dir fixtures, no real data touched
+node --test tests        # 79 tests, node:test + temp-dir fixtures, no real data touched
 ```
 
 Windows: `powershell -ExecutionPolicy Bypass -File .\test.ps1` (or `pwsh -File .\test.ps1`).

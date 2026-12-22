@@ -4,25 +4,35 @@
 
 一个**宿主无关的智能体长期记忆插件**：全局记忆（所有项目共享）+ 项目记忆（只对当前工作目录生效）。纯 Markdown 落盘、零外部依赖、本地优先——模型自己决定「记不记 / 记哪层 / 查不查」，插件只负责让这些判断变得便宜。
 
-> **v0.3** = 通用核心 + 适配器。核心是纯 Node.js（只读写 Markdown 文件），不依赖任何宿主；适配器负责把它接到具体 agent 上：
-> - **OpenCode 适配**（V2 插件 API）：9 个工具 + 3 个钩子（热层 / 到期提醒 / 压缩提醒）
-> - **MCP 适配**：stdio MCP server，暴露同样 9 个 `memory_*` 工具——Claude Code、Codex 或任何支持 MCP 的 agent 都能接
->
-> 其他宿主只要再加一层薄适配器，核心不变。
+> **推荐用 `v0.3`**（当前版本）；`v0.1` / `v0.2` 仅留作历史。
+> - `v0.3` = 宿主无关的 `core/` + 适配器：**OpenCode**（9 个工具 + 3 个钩子）和 **MCP**（9 个工具；Claude Code、Codex 或任何支持 MCP 的 agent 都能接）。
+
+## 不同宿主的能力对比
+
+| 能力 | OpenCode 适配 | MCP 适配 |
+|---|---|---|
+| 9 个记忆工具（`memory_*`） | ✅ | ✅ |
+| 热层标题自动注入（`pinned`） | ✅ 自动（context 钩子） | ❌ 不会自动注入 |
+| 到期复盘提醒 | ✅ 自动（context 钩子） | ❌ 需要自己调 `memory_review` |
+| 「记住 / remember」提示钩子 | ✅ | ❌ |
+| 压缩前提醒 | ✅ | ❌ |
+| 项目目录识别 | OpenCode 会话所在目录 | MCP roots → cwd（或 `--project` / `AGENT_MEMORY_PROJECT_DIR`） |
+
+两边的 core 完全一样，只有自动钩子（需要宿主提供钩子 API）是 OpenCode 专属。MCP 宿主上模型仍然有全部 9 个工具和策略文本。
 
 ## 版本
 
 | 版本 | 时间 | 形态 | 说明 |
 |---|---|---|---|
-| `v0.1` | 2026-10 | 单文件 `plugin/global-memory/index.ts`（约 1,750 行） | 初始版本（8 个工具、两级记忆、两段式检索、域 facet、三种边）——已归档 |
+| `v0.1` | 2026-10 | 单文件 `plugin/global-memory/index.ts`（约 1,750 行） | 初始版本——已归档 |
 | `v0.2` | 2026-12 | 8 个模块 + 68 个测试 | 仅 OpenCode：模块化、域护栏、摘要层、`memory_review`、证据链、热层预算 |
-| **`v0.3`** | 2026-12 | **`core/` + `adapters/opencode` + `adapters/mcp` + 76 个测试** | **当前版本**：宿主无关核心、MCP 适配（通用宿主）、OpenCode 适配（行为不变）、统一路径解析 |
+| **`v0.3`** | 2026-12 | **`core/` + `adapters/opencode` + `adapters/mcp` + 79 个测试** | **当前版本**：宿主无关核心、MCP 适配、OpenCode 适配（行为不变）、自动路径识别、安装/卸载脚本 |
 
 细节见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 特性
 
-- **两级分层**：`global`（跨项目通用）/ `project`（当前目录专属）。
+- **两级分层**：`global`（跨项目通用）/ `project`（当前目录专属：`.opencode/memory` 或 `.agent-memory`）。
 - **两段式检索**：`memory_search` 默认只回标题；`snippet:true` 给 160 字摘要；看全文才 `memory_read`（或 `full:true`）。
 - **热层（pinned）**：常驻的只有「标题」，不要正文。手工 pin 全部展示、不占额度；自动 pin（来自 `memory_review`）有独立预算（≤8 条 / 800 字符），按近 30 天使用度升降与置换。
 - **域（facet）自动归属**：扁平条目 + 开放域集合；写入时按「标签种子 → 内容 tf-idf 质心 → 新建」自动定域（带三道护栏，支持中文域名）。
@@ -44,19 +54,24 @@ agent-memory-plugin/
     ├── adapters/
     │   ├── opencode/     OpenCode V2 插件（9 个工具 + prompt/context/compaction 3 个钩子）
     │   └── mcp/          stdio MCP server（零依赖 JSON-RPC）
-    ├── instructions/     记忆策略文本（拷进 AGENTS.md / CLAUDE.md）
+    ├── instructions/     记忆策略文本（拷进 AGENTS.md / CLAUDE.md；中文）
     ├── commands/         OpenCode 斜杠命令（/remember /recall /memory）
     ├── memory-template/  新建 memory 根时放的 README
-    ├── tests/            76 个测试（node:test，临时目录 fixture）
-    ├── install.ps1       OpenCode 安装脚本（Windows / PowerShell）
+    ├── tests/            79 个测试（node:test，临时目录 fixture）
+    ├── install.ps1       OpenCode 安装/卸载脚本（Windows）
+    ├── install.sh        OpenCode 安装/卸载脚本（Linux / macOS）
     └── test.ps1          一键测试
 ```
 
 ## 快速开始 — v0.3
 
-环境：跑 MCP server 和测试需要**原生支持 TypeScript 的 Node.js**（本机在 Node 26 上测过；Node ≥22.18/23+ 都可以）。OpenCode 适配跑在 OpenCode 自带的 Bun 里，不需要另装 Node。
+环境：跑 **MCP server** 和测试需要**原生支持 TypeScript 类型剥离的 Node.js**——Node **≥22.18 或 23+**（本机在 Node 26 上测过）。OpenCode 适配跑在 OpenCode 自带的 Bun 里，不需要另装 Node。
+
+> 排错：启动 MCP server 报 `SyntaxError` / `Unknown file extension ".ts"` = Node 版本太旧。升级 Node（nvm-windows / fnm / 官方安装包）到 22.18+ 或 23+ 即可。
 
 ### A. OpenCode
+
+**Windows（PowerShell）：**
 
 ```powershell
 cd v0.3
@@ -65,7 +80,31 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 opencode service restart
 ```
 
-`install.ps1` 会：把 `core/` + `adapters/opencode/` 复制到 `%USERPROFILE%\.config\opencode\plugins\global-memory\` 并生成入口 `index.ts`；把 `instructions/AGENTS.md` **按标记段**并入 `~/.config/opencode/AGENTS.md`（不覆盖你其他指令）；复制 `commands/*.md` 到 `~/.config/opencode/commands/`；创建 memory 根和说明文件。可选参数：`-ConfigDir "D:\some\opencode"`。
+**Linux / macOS（bash）：**
+
+```bash
+cd v0.3
+./install.sh
+opencode service restart
+```
+
+安装脚本会：把 `core/` + `adapters/opencode/` 复制到 `~/.config/opencode/plugins/global-memory/` 并生成入口 `index.ts`；删掉可能残留的 v0.2 根目录旧模块；把 `instructions/AGENTS.md` **按标记段**并入 `~/.config/opencode/AGENTS.md`（保留你其他指令）；复制 `commands/*.md` 到 `~/.config/opencode/commands/`；创建 memory 根和说明文件。
+
+可选参数：`-ConfigDir <dir>`（PowerShell）/ `--config-dir <dir>`（bash）——默认 `${XDG_CONFIG_HOME:-~/.config}/opencode`。
+
+**卸载（卸干净）：**
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -Uninstall
+# 想连记忆数据一起删：  ... -Uninstall -PurgeData
+```
+
+```bash
+./install.sh --uninstall
+# 想连记忆数据一起删：  ./install.sh --uninstall --purge-data
+```
+
+卸载会删：插件目录、三个斜杠命令、`AGENTS.md` 里那段记忆策略（你自己的其他内容保留）；**默认保留记忆数据**（会打印路径）；加 `-PurgeData` / `--purge-data` 才删记忆目录。
 
 ### B. 任意 MCP 宿主（Claude Code / Codex / Cursor …）
 
@@ -75,8 +114,10 @@ MCP server 就是一个 stdio 命令：
 node /绝对路径/agent-memory-plugin/v0.3/adapters/mcp/server.ts
 ```
 
-1. 在宿主的 MCP 配置里指向上面的命令（下面给了示例；**具体语法以宿主当前官方文档为准**，这两段是按官方文档写的、还没在真实 Claude Code / Codex 上实测）。
-2. 把记忆策略加到宿主的规则文件里，让模型知道怎么用这些工具：把 [`v0.3/instructions/AGENTS.md`](./v0.3/instructions/AGENTS.md) 的内容贴进 `CLAUDE.md`（Claude Code）或 `AGENTS.md`（Codex / 其他）。
+Windows 下在 JSON/TOML 里用正斜杠（`C:/path/to/...`）或转义反斜杠。
+
+1. 在宿主的 MCP 配置里指向上面的命令（下面给了示例；**具体语法以宿主当前官方文档为准**，这两段按官方文档编写、还没在真实 Claude Code / Codex 上实测）。
+2. 让模型知道策略：把 [`v0.3/instructions/AGENTS.md`](./v0.3/instructions/AGENTS.md) 的内容贴进 `CLAUDE.md`（Claude Code）或 `AGENTS.md`（Codex / 其他）。
 
 Claude Code（项目根 `.mcp.json`）：
 
@@ -99,17 +140,33 @@ command = "node"
 args = ["/absolute/path/to/agent-memory-plugin/v0.3/adapters/mcp/server.ts"]
 ```
 
-环境变量（所有适配器通用）：
+可选环境变量（`.mcp.json` 里放在 `"env": { ... }`；Codex TOML 放在同一张表里 `env = { ... }`）：
 
 | 变量 | 含义 | 默认 |
 |---|---|---|
 | `AGENT_MEMORY_HOME` | 全局记忆根（多个宿主/项目共用同一份） | `~/.config/opencode/memory` 存在则用它（兼容旧），否则 `~/.agent-memory` |
-| `AGENT_MEMORY_PROJECT_DIR` | 项目层所在目录（MCP 用） | 进程当前目录 |
+| `AGENT_MEMORY_PROJECT_DIR` | 项目层所在目录 | 自动识别（见下） |
 | `OPENCODE_GLOBAL_MEMORY_DIR` | v0.2 的旧环境变量（仍兼容） | — |
 
-> 跨工具共用记忆：让每个宿主的 `AGENT_MEMORY_HOME` 指向同一个目录即可。项目层：`<项目>/.opencode/memory` 已存在就继续用它（向后兼容），否则用 `<项目>/.agent-memory`。
+**项目目录自动识别**（按顺序，先到先得）：`--project <dir>` 参数 → `AGENT_MEMORY_PROJECT_DIR` 环境变量 → **MCP roots**（`initialize` 后 server 会向客户端要工作区根目录，best effort，1.5 秒超时）→ `process.cwd()`。所以大多数宿主零配置就对了；如果你的宿主不上报 roots、或者从错误目录启动 server，就设 `AGENT_MEMORY_PROJECT_DIR`。
 
-### C. v0.1 / v0.2
+**卸载：** 从宿主的 MCP 配置里删掉 `agent-memory` 那一项、从 `CLAUDE.md` / `AGENTS.md` 里删掉策略文本即可。记忆数据在全局根（默认 `~/.agent-memory` 或兼容的 `~/.config/opencode/memory`）和 `<项目>/.agent-memory`（或 `.opencode/memory`），要清就自己删。
+
+**MCP 宿主注意：**
+- 没有 OpenCode 的钩子：pinned 标题不会自动注入、到期提醒不会触发。请显式调用 `memory_map` / `memory_search`，并自己定期跑 `memory_review`。
+- Claude Code 会给 MCP 工具加前缀（如 `mcp__agent-memory__memory_save`）；策略里写的是 `memory_save`，模型会按实际工具名对上。
+- 策略文本与工具描述目前以中文为主（仓库 README 中英双语；欢迎 PR 英文策略）。
+
+### C. 装完怎么确认成功
+
+在宿主里和 agent 对话：
+
+1. 说：`记住：这是一条记忆插件测试`（或英文：让它调 `memory_save` 存一条测试）
+2. 问：`你还记得刚才那条测试吗？`（或让它 `memory_search` 搜「测试」）
+3. 看文件：全局记忆根（默认 `~/.agent-memory`，或兼容的 `~/.config/opencode/memory`）或 `<项目>/.agent-memory/entries/`（或 `.opencode/memory/entries/`）下多了一个 `.md`；`INDEX.md` / `INDEX.jsonl` 里能看到它
+4. 测完把测试条目删掉（`memory_delete` 带 id）即可
+
+### D. v0.1 / v0.2
 
 ```powershell
 cd v0.2    # 或 v0.1
@@ -186,7 +243,7 @@ OpenCode 插件选项（在 `opencode.json` 里用对象形式传）：
 
 ```bash
 cd v0.3
-node --test tests        # 76 个用例；node:test + 临时目录 fixture，不碰真实记忆
+node --test tests        # 79 个用例；node:test + 临时目录 fixture，不碰真实记忆
 ```
 
 Windows 也可以 `powershell -ExecutionPolicy Bypass -File .\test.ps1`（或 `pwsh -File .\test.ps1`）。

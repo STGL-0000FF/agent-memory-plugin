@@ -1,8 +1,10 @@
-# Installs (or updates) the global-memory OpenCode adapter into the global config directory.
+# Installs (or updates) / uninstalls the global-memory OpenCode adapter in the config dir.
 #
 # Usage:
 #   powershell -ExecutionPolicy Bypass -File .\install.ps1
 #   powershell -ExecutionPolicy Bypass -File .\install.ps1 -ConfigDir "D:\some\opencode"
+#   powershell -ExecutionPolicy Bypass -File .\install.ps1 -Uninstall
+#   powershell -ExecutionPolicy Bypass -File .\install.ps1 -Uninstall -PurgeData
 #
 # This file is intentionally ASCII-only: Windows PowerShell 5.1 parses .ps1 files
 # using the ANSI code page unless they have a BOM, which corrupts non-ASCII text.
@@ -18,11 +20,22 @@
 #   <ConfigDir>\commands\{remember,recall,memory}.md
 #   <ConfigDir>\memory\                          memory store
 #
+# Install also removes legacy v0.2 root modules (types.ts, text.ts, storage.ts,
+# search.ts, domain.ts, review.ts, source.ts) if they are left at the plugin root.
+#
+# Uninstall (-Uninstall) removes:
+#   <ConfigDir>\plugins\global-memory\ (whole directory)
+#   <ConfigDir>\commands\{remember,recall,memory}.md (only these three)
+#   the <!-- global-memory:begin --> ... <!-- global-memory:end --> section in <ConfigDir>\AGENTS.md
+# Memory data (<ConfigDir>\memory) is KEPT by default; pass -PurgeData to delete it too.
+#
 # The adapter imports the core with relative paths (../../core/*.ts), so the layout above
 # must be kept as-is when copying the files.
 
 param(
-  [string]$ConfigDir
+  [string]$ConfigDir,
+  [switch]$Uninstall,
+  [switch]$PurgeData
 )
 
 $ErrorActionPreference = "Stop"
@@ -46,10 +59,96 @@ function Write-Utf8NoBom([string]$Path, [string]$Text) {
   [System.IO.File]::WriteAllText($Path, $Text, $utf8NoBom)
 }
 
+$pluginTarget = Join-Path $ConfigDir "plugins\global-memory"
+$commandTarget = Join-Path $ConfigDir "commands"
+$agentsPath = Join-Path $ConfigDir "AGENTS.md"
+$memoryRoot = Join-Path $ConfigDir "memory"
+$markerBegin = "<!-- global-memory:begin -->"
+$markerEnd = "<!-- global-memory:end -->"
+
 Write-Host "config dir: $ConfigDir"
 
+# ------------------------------------------------------------------ uninstall
+
+if ($Uninstall) {
+  Write-Host "Uninstalling global-memory ..."
+
+  # 1. plugin directory
+  if (Test-Path -LiteralPath $pluginTarget) {
+    Remove-Item -LiteralPath $pluginTarget -Recurse -Force
+    Write-Host "  [ok] removed plugin  -> $pluginTarget"
+  } else {
+    Write-Host "  [skip] plugin not found: $pluginTarget"
+  }
+
+  # 2. commands (only the three files we install)
+  $commandNames = @("remember.md", "recall.md", "memory.md")
+  $removedCommands = @()
+  foreach ($name in $commandNames) {
+    $commandPath = Join-Path $commandTarget $name
+    if (Test-Path -LiteralPath $commandPath) {
+      Remove-Item -LiteralPath $commandPath -Force
+      $removedCommands += $name
+    }
+  }
+  if ($removedCommands.Count -gt 0) {
+    Write-Host ("  [ok] removed commands: " + ($removedCommands -join ", "))
+  } else {
+    Write-Host "  [skip] no global-memory commands found in $commandTarget"
+  }
+
+  # 3. AGENTS.md marker section (markers included; other content kept)
+  if (Test-Path -LiteralPath $agentsPath) {
+    $current = Read-Utf8 $agentsPath
+    $startAt = $current.IndexOf($markerBegin)
+    if ($startAt -ge 0) {
+      $endAt = $current.IndexOf($markerEnd, $startAt)
+      if ($endAt -ge 0) {
+        $endAt = $endAt + $markerEnd.Length
+      } else {
+        $endAt = $current.Length
+      }
+      $remaining = $current.Substring(0, $startAt) + $current.Substring($endAt)
+      if ($remaining.Trim().Length -eq 0) {
+        $updated = ""
+      } else {
+        $updated = $remaining.TrimEnd() + "`r`n"
+      }
+      Write-Utf8NoBom $agentsPath $updated
+      Write-Host "  [ok] removed global-memory section from AGENTS.md"
+    } else {
+      Write-Host "  [skip] no global-memory section markers in AGENTS.md"
+    }
+  } else {
+    Write-Host "  [skip] AGENTS.md not found: $agentsPath"
+  }
+
+  # 4. memory data: kept by default, deleted only with -PurgeData
+  if ($PurgeData) {
+    if (Test-Path -LiteralPath $memoryRoot) {
+      Remove-Item -LiteralPath $memoryRoot -Recurse -Force
+      Write-Host "  [ok] purged memory data -> $memoryRoot"
+    } else {
+      Write-Host "  [skip] memory data not found: $memoryRoot"
+    }
+  } else {
+    Write-Host "  [keep] memory data kept at: $memoryRoot"
+    Write-Host "         (re-run with -Uninstall -PurgeData to delete it)"
+  }
+
+  Write-Host ""
+  Write-Host "Uninstall done. Restart the OpenCode service:"
+  Write-Host "  opencode service restart"
+  exit 0
+}
+
+if ($PurgeData) {
+  Write-Host "Note: -PurgeData only takes effect together with -Uninstall; nothing purged."
+}
+
+# ------------------------------------------------------------------ install
+
 # 1. plugin (entry + core + OpenCode adapter)
-$pluginTarget = Join-Path $ConfigDir "plugins\global-memory"
 $pluginCore = Join-Path $pluginTarget "core"
 $pluginAdapter = Join-Path $pluginTarget "adapters\opencode"
 New-Item -ItemType Directory -Force -Path $pluginCore | Out-Null
@@ -61,21 +160,35 @@ $entryText = "export { default } from ""./adapters/opencode/index.ts""" + "`n"
 Write-Utf8NoBom (Join-Path $pluginTarget "index.ts") $entryText
 Write-Host "  [ok] plugin  -> $pluginTarget (core + adapters\opencode + index.ts)"
 
+# 1b. remove legacy v0.2 root modules left at the plugin root
+#     (only these exact file names; core\ and adapters\ are untouched)
+$legacyRootModules = @("types.ts", "text.ts", "storage.ts", "search.ts", "domain.ts", "review.ts", "source.ts")
+$removedLegacy = @()
+foreach ($name in $legacyRootModules) {
+  $legacyPath = Join-Path $pluginTarget $name
+  if (Test-Path -LiteralPath $legacyPath) {
+    Remove-Item -LiteralPath $legacyPath -Force
+    $removedLegacy += $name
+  }
+}
+if ($removedLegacy.Count -gt 0) {
+  Write-Host ("  [ok] removed legacy v0.2 root modules: " + ($removedLegacy -join ", "))
+} else {
+  Write-Host "  [ok] no legacy v0.2 root modules to clean"
+}
+
 # 2. global AGENTS.md (merge by markers, keep unrelated user content)
 $policy = (Read-Utf8 (Join-Path $source "instructions\AGENTS.md")).TrimEnd()
-$agentsPath = Join-Path $ConfigDir "AGENTS.md"
-$begin = "<!-- global-memory:begin -->"
-$end = "<!-- global-memory:end -->"
 
 New-Item -ItemType Directory -Force -Path $ConfigDir | Out-Null
 
-if (Test-Path $agentsPath) {
+if (Test-Path -LiteralPath $agentsPath) {
   $current = Read-Utf8 $agentsPath
-  $startAt = $current.IndexOf($begin)
+  $startAt = $current.IndexOf($markerBegin)
   if ($startAt -ge 0) {
-    $endAt = $current.IndexOf($end, $startAt)
+    $endAt = $current.IndexOf($markerEnd, $startAt)
     if ($endAt -ge 0) {
-      $endAt = $endAt + $end.Length
+      $endAt = $endAt + $markerEnd.Length
     } else {
       $endAt = $current.Length
     }
@@ -92,24 +205,22 @@ if (Test-Path $agentsPath) {
 }
 
 # 3. global slash commands
-$commandTarget = Join-Path $ConfigDir "commands"
 New-Item -ItemType Directory -Force -Path $commandTarget | Out-Null
 Copy-Item -Path (Join-Path $source "commands\*.md") -Destination $commandTarget -Force
 Write-Host "  [ok] commands -> $commandTarget (/remember /recall /memory)"
 
 # 4. memory store
-$memoryRoot = Join-Path $ConfigDir "memory"
 New-Item -ItemType Directory -Force -Path (Join-Path $memoryRoot "entries") | Out-Null
 New-Item -ItemType Directory -Force -Path (Join-Path $memoryRoot "archive") | Out-Null
 $memoryReadme = Join-Path $memoryRoot "README.md"
-if (-not (Test-Path $memoryReadme)) {
+if (-not (Test-Path -LiteralPath $memoryReadme)) {
   Copy-Item -Path (Join-Path $source "memory-template\README.md") -Destination $memoryReadme -Force
 }
 Write-Host "  [ok] memory  -> $memoryRoot"
 
 # 5. global skills
 $skillSource = Join-Path $source "skills"
-if (Test-Path $skillSource) {
+if (Test-Path -LiteralPath $skillSource) {
   $skillTarget = Join-Path $ConfigDir "skills"
   New-Item -ItemType Directory -Force -Path $skillTarget | Out-Null
   Copy-Item -Path (Join-Path $skillSource "*") -Destination $skillTarget -Recurse -Force
