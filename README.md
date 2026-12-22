@@ -26,7 +26,7 @@ The core is identical in both; only the automatic hooks are OpenCode-specific (t
 |---|---|---|---|
 | `v0.1` | 2026-10 | single file `plugin/global-memory/index.ts` (~1,750 lines) | initial version — archived |
 | `v0.2` | 2026-12 | 8 modules + 68 tests | OpenCode-only: modularization, domain guardrails, summaries, `memory_review`, evidence chain, hot-layer budget |
-| **`v0.3`** | 2026-12 | **`core/` + `adapters/opencode` + `adapters/mcp` + 79 tests** | **current**: host-agnostic core, MCP adapter, OpenCode adapter (same behavior), auto path detection, install/uninstall scripts |
+| **`v0.3`** | 2026-12 | **`core/` + `adapters/opencode` + `adapters/mcp` + CLI + `dist/` + 92 tests** | **current**: host-agnostic core, MCP adapter, OpenCode adapter (same behavior), auto path detection, install/uninstall CLI & scripts, prebuilt JS (Node ≥18) |
 
 See [CHANGELOG.md](./CHANGELOG.md) for details.
 
@@ -46,6 +46,9 @@ See [CHANGELOG.md](./CHANGELOG.md) for details.
 
 ```
 agent-memory-plugin/
+├── dist/                  prebuilt JS (CLI + MCP server + core, compiled from v0.3) — runs on Node ≥18
+├── package.json           npm package metadata + `agent-memory-plugin` bin (also usable via npx github:…)
+├── tsconfig.build.json    build config for dist/
 ├── v0.1/                  legacy single-file version
 ├── v0.2/                  OpenCode-only modular version
 └── v0.3/                  ← current
@@ -54,67 +57,90 @@ agent-memory-plugin/
     ├── adapters/
     │   ├── opencode/      OpenCode V2 plugin (9 tools + prompt/context/compaction hooks)
     │   └── mcp/           stdio MCP server (zero-dependency JSON-RPC)
+    ├── cli.ts             CLI: mcp (default) / install / uninstall / --help / --version
     ├── instructions/      memory policy text (paste into AGENTS.md / CLAUDE.md; Chinese)
     ├── commands/          OpenCode slash commands (/remember /recall /memory)
     ├── memory-template/   README placed in a new memory root
-    ├── tests/             79 tests (node:test, temp-dir fixtures)
-    ├── install.ps1        OpenCode installer / uninstaller for Windows
-    ├── install.sh         OpenCode installer / uninstaller for Linux & macOS
+    ├── tests/             92 tests (node:test, temp-dir fixtures)
+    ├── install.ps1        OpenCode installer / uninstaller for Windows (script form)
+    ├── install.sh         OpenCode installer / uninstaller for Linux & macOS (script form)
     └── test.ps1           test runner
 ```
 
 ## Quick start — v0.3
 
-Requirements: for the **MCP server** and tests you need **Node.js with native TypeScript type stripping** — Node **≥22.18 or 23+** (tested on Node 26). The OpenCode adapter runs inside OpenCode's own Bun runtime and needs no separate Node.
+**Get the code** (no npm account needed — this project is not published on npm yet):
 
-> Troubleshooting: `SyntaxError` / `Unknown file extension ".ts"` when starting the MCP server means your Node is too old. Upgrade Node (e.g. via nvm-windows / fnm / official installer) to 22.18+ or 23+.
+```bash
+git clone https://github.com/STGL-0000FF/agent-memory-plugin.git
+cd agent-memory-plugin
+```
+
+The repo ships a **prebuilt `dist/`** (compiled JavaScript) — the CLI and MCP server run on **Node ≥18** with no build step:
+
+```bash
+node dist/cli.js --help
+node dist/cli.js --version      # 0.3.0
+```
+
+> **No clone?** With `git` + Node ≥18, npm's git support can run the CLI straight from GitHub (the first run is slower — npm prepares a temporary build environment): `npx -y github:STGL-0000FF/agent-memory-plugin --version`.
+>
+> **Running from source instead of `dist/`:** `v0.3/adapters/mcp/server.ts` and the tests need **Node ≥22.18 or 23+** (native TypeScript type stripping, tested on Node 26). `SyntaxError` / `Unknown file extension ".ts"` means your Node is too old — upgrade Node (nvm-windows / fnm / official installer) or just use the `dist/` files above. The OpenCode adapter runs inside OpenCode's own Bun runtime and needs no separate Node.
 
 ### A. OpenCode
 
-**Windows (PowerShell):**
-
-```powershell
-cd v0.3
-powershell -ExecutionPolicy Bypass -File .\install.ps1
-# or PowerShell 7: pwsh -File .\install.ps1
-opencode service restart
-```
-
-**Linux / macOS (bash):**
+**One command (any OS, from the repo root):**
 
 ```bash
-cd v0.3
-./install.sh
+node dist/cli.js install
 opencode service restart
 ```
+
+Or without cloning: `npx -y github:STGL-0000FF/agent-memory-plugin install`
 
 The installer copies `core/` + `adapters/opencode/` to `~/.config/opencode/plugins/global-memory/` and writes the entry `index.ts`; removes old v0.2 root modules if present; merges `instructions/AGENTS.md` into `~/.config/opencode/AGENTS.md` **between markers** (other instructions kept); copies `commands/*.md` to `~/.config/opencode/commands/`; creates the memory root and its README.
 
-Options: `-ConfigDir <dir>` (PowerShell) / `--config-dir <dir>` (bash) — default `${XDG_CONFIG_HOME:-~/.config}/opencode`.
+Options: `--config-dir <dir>` — default `${XDG_CONFIG_HOME:-~/.config}/opencode` on Linux/macOS and `%USERPROFILE%\.config\opencode` on Windows.
 
-**Uninstall (clean):**
+**Script form (same behavior):**
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\install.ps1 -Uninstall
-# if you also want to delete the memory data:  ... -Uninstall -PurgeData
+# Windows (PowerShell)
+powershell -ExecutionPolicy Bypass -File .\v0.3\install.ps1
+# or PowerShell 7: pwsh -File .\v0.3\install.ps1
 ```
 
 ```bash
-./install.sh --uninstall
-# if you also want to delete the memory data:  ./install.sh --uninstall --purge-data
+# Linux / macOS
+./v0.3/install.sh
 ```
+
+**Uninstall (clean):**
+
+```bash
+node dist/cli.js uninstall                  # keep memory data (path is printed)
+node dist/cli.js uninstall --purge-data     # also delete the memory directory
+```
+
+Script equivalents: `.\v0.3\install.ps1 -Uninstall [-PurgeData]` / `./v0.3/install.sh --uninstall [--purge-data]`.
 
 Uninstall removes the plugin directory, the three slash commands, and the memory-policy block in `AGENTS.md`; **memory data is kept by default** (its path is printed).
 
 ### B. Any MCP host (Claude Code, Codex, Cursor, …)
 
-The MCP server is a single stdio command:
+The MCP server is a single stdio command — use the prebuilt JS (Node ≥18):
 
 ```
-node /absolute/path/to/agent-memory-plugin/v0.3/adapters/mcp/server.ts
+node /absolute/path/to/agent-memory-plugin/dist/adapters/mcp/server.js
 ```
 
-On Windows use an absolute path in the JSON/TOML config with forward slashes (`C:/path/to/...`) or escaped backslashes.
+Or with no clone (`npx` + `git`):
+
+```
+npx -y github:STGL-0000FF/agent-memory-plugin
+```
+
+The TypeScript source equivalent is `node /absolute/path/to/agent-memory-plugin/v0.3/adapters/mcp/server.ts` (needs Node ≥22.18 / 23+). On Windows use forward slashes (`C:/path/to/...`) or escaped backslashes in the JSON/TOML config.
 
 1. Add the server to your host's MCP config (examples below — check your host's current docs for exact syntax; these are written from official docs and have **not been verified on live Claude Code / Codex**).
 2. Make the model aware of the policy: copy the contents of [`v0.3/instructions/AGENTS.md`](./v0.3/instructions/AGENTS.md) into `CLAUDE.md` (Claude Code) or `AGENTS.md` (Codex / others).
@@ -126,18 +152,31 @@ Claude Code (project `.mcp.json`):
   "mcpServers": {
     "agent-memory": {
       "command": "node",
-      "args": ["/absolute/path/to/agent-memory-plugin/v0.3/adapters/mcp/server.ts"]
+      "args": ["/absolute/path/to/agent-memory-plugin/dist/adapters/mcp/server.js"]
     }
   }
 }
 ```
 
-Codex (`~/.codex/config.toml`):
+No-clone variant (npx from GitHub):
+
+```json
+{
+  "mcpServers": {
+    "agent-memory": {
+      "command": "npx",
+      "args": ["-y", "github:STGL-0000FF/agent-memory-plugin"]
+    }
+  }
+}
+```
+
+Codex (`~/.codex/config.toml`; one-liner: `codex mcp add agent-memory -- node /abs/path/dist/adapters/mcp/server.js`):
 
 ```toml
 [mcp_servers.agent-memory]
 command = "node"
-args = ["/absolute/path/to/agent-memory-plugin/v0.3/adapters/mcp/server.ts"]
+args = ["/absolute/path/to/agent-memory-plugin/dist/adapters/mcp/server.js"]
 ```
 
 Optional environment (in `.mcp.json` put them under `"env": { ... }`; in Codex TOML under the same table as `env = { ... }`):
@@ -242,11 +281,12 @@ OpenCode plugin options (object form in `opencode.json`):
 ## Development
 
 ```bash
-cd v0.3
-node --test tests        # 79 tests, node:test + temp-dir fixtures, no real data touched
+npm install              # dev dependencies (TypeScript, @types/node) — build only
+npm run build            # compile v0.3/core + adapters/mcp + cli → dist/
+node --test v0.3/tests   # 92 tests, node:test + temp-dir fixtures, no real data touched
 ```
 
-Windows: `powershell -ExecutionPolicy Bypass -File .\test.ps1` (or `pwsh -File .\test.ps1`).
+The published package has **zero runtime dependencies**. Windows: `powershell -ExecutionPolicy Bypass -File .\v0.3\test.ps1` (or `pwsh -File .\v0.3\test.ps1`).
 
 ## Privacy & safety
 

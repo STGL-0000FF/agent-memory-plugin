@@ -26,7 +26,7 @@
 |---|---|---|---|
 | `v0.1` | 2026-10 | 单文件 `plugin/global-memory/index.ts`（约 1,750 行） | 初始版本——已归档 |
 | `v0.2` | 2026-12 | 8 个模块 + 68 个测试 | 仅 OpenCode：模块化、域护栏、摘要层、`memory_review`、证据链、热层预算 |
-| **`v0.3`** | 2026-12 | **`core/` + `adapters/opencode` + `adapters/mcp` + 79 个测试** | **当前版本**：宿主无关核心、MCP 适配、OpenCode 适配（行为不变）、自动路径识别、安装/卸载脚本 |
+| **`v0.3`** | 2026-12 | **`core/` + `adapters/opencode` + `adapters/mcp` + CLI + `dist/` + 92 个测试** | **当前版本**：宿主无关核心、MCP 适配、OpenCode 适配（行为不变）、自动路径识别、安装/卸载 CLI 与脚本、预构建 JS（Node ≥18 可直接跑） |
 
 细节见 [CHANGELOG.md](./CHANGELOG.md)。
 
@@ -46,6 +46,9 @@
 
 ```
 agent-memory-plugin/
+├── dist/                 预构建 JS（CLI + MCP server + core，由 v0.3 编译；Node ≥18 可直接运行）
+├── package.json          npm 包信息 + `agent-memory-plugin` bin（也支持 npx github:…）
+├── tsconfig.build.json   dist/ 构建配置
 ├── v0.1/                 早期单文件版
 ├── v0.2/                 仅 OpenCode 的模块化版本
 └── v0.3/                 ← 当前版本
@@ -54,67 +57,90 @@ agent-memory-plugin/
     ├── adapters/
     │   ├── opencode/     OpenCode V2 插件（9 个工具 + prompt/context/compaction 3 个钩子）
     │   └── mcp/          stdio MCP server（零依赖 JSON-RPC）
+    ├── cli.ts            CLI：mcp（默认）/ install / uninstall / --help / --version
     ├── instructions/     记忆策略文本（拷进 AGENTS.md / CLAUDE.md；中文）
     ├── commands/         OpenCode 斜杠命令（/remember /recall /memory）
     ├── memory-template/  新建 memory 根时放的 README
-    ├── tests/            79 个测试（node:test，临时目录 fixture）
-    ├── install.ps1       OpenCode 安装/卸载脚本（Windows）
-    ├── install.sh        OpenCode 安装/卸载脚本（Linux / macOS）
+    ├── tests/            92 个测试（node:test，临时目录 fixture）
+    ├── install.ps1       OpenCode 安装/卸载脚本（Windows，脚本形式）
+    ├── install.sh        OpenCode 安装/卸载脚本（Linux / macOS，脚本形式）
     └── test.ps1          一键测试
 ```
 
 ## 快速开始 — v0.3
 
-环境：跑 **MCP server** 和测试需要**原生支持 TypeScript 类型剥离的 Node.js**——Node **≥22.18 或 23+**（本机在 Node 26 上测过）。OpenCode 适配跑在 OpenCode 自带的 Bun 里，不需要另装 Node。
+**先拿代码**（不需要 npm 账号——本项目暂未发布到 npm）：
 
-> 排错：启动 MCP server 报 `SyntaxError` / `Unknown file extension ".ts"` = Node 版本太旧。升级 Node（nvm-windows / fnm / 官方安装包）到 22.18+ 或 23+ 即可。
+```bash
+git clone https://github.com/STGL-0000FF/agent-memory-plugin.git
+cd agent-memory-plugin
+```
+
+仓库里带了**预构建的 `dist/`**（编译好的 JavaScript）——CLI 和 MCP server 用 **Node ≥18** 直接跑，无需构建：
+
+```bash
+node dist/cli.js --help
+node dist/cli.js --version      # 0.3.0
+```
+
+> **不想 clone？** 只要有 `git` + Node ≥18，可以用 npm 的 git 支持直接从 GitHub 运行（首次较慢，npm 会准备临时构建环境）：`npx -y github:STGL-0000FF/agent-memory-plugin --version`。
+>
+> **跑 TS 源码而不是 `dist/`：** 直接运行 `v0.3/adapters/mcp/server.ts` 和测试需要**原生支持 TypeScript 类型剥离的 Node.js**——Node **≥22.18 或 23+**（在 Node 26 上测过）。`SyntaxError` / `Unknown file extension ".ts"` = Node 版本太旧，升级 Node（nvm-windows / fnm / 官方安装包），或者干脆用上面的 `dist/`。OpenCode 适配跑在 OpenCode 自带的 Bun 里，不需要另装 Node。
 
 ### A. OpenCode
 
-**Windows（PowerShell）：**
-
-```powershell
-cd v0.3
-powershell -ExecutionPolicy Bypass -File .\install.ps1
-# PowerShell 7 也可以： pwsh -File .\install.ps1
-opencode service restart
-```
-
-**Linux / macOS（bash）：**
+**一行命令（跨平台，在仓库根目录执行）：**
 
 ```bash
-cd v0.3
-./install.sh
+node dist/cli.js install
 opencode service restart
 ```
 
-安装脚本会：把 `core/` + `adapters/opencode/` 复制到 `~/.config/opencode/plugins/global-memory/` 并生成入口 `index.ts`；删掉可能残留的 v0.2 根目录旧模块；把 `instructions/AGENTS.md` **按标记段**并入 `~/.config/opencode/AGENTS.md`（保留你其他指令）；复制 `commands/*.md` 到 `~/.config/opencode/commands/`；创建 memory 根和说明文件。
+不 clone 也可以：`npx -y github:STGL-0000FF/agent-memory-plugin install`
 
-可选参数：`-ConfigDir <dir>`（PowerShell）/ `--config-dir <dir>`（bash）——默认 `${XDG_CONFIG_HOME:-~/.config}/opencode`。
+安装会：把 `core/` + `adapters/opencode/` 复制到 `~/.config/opencode/plugins/global-memory/` 并生成入口 `index.ts`；删掉可能残留的 v0.2 根目录旧模块；把 `instructions/AGENTS.md` **按标记段**并入 `~/.config/opencode/AGENTS.md`（保留你其他指令）；复制 `commands/*.md` 到 `~/.config/opencode/commands/`；创建 memory 根和说明文件。
+
+可选参数：`--config-dir <dir>`——默认 Linux/macOS 为 `${XDG_CONFIG_HOME:-~/.config}/opencode`，Windows 为 `%USERPROFILE%\.config\opencode`。
+
+**脚本形式（行为相同）：**
+
+```powershell
+# Windows（PowerShell）
+powershell -ExecutionPolicy Bypass -File .\v0.3\install.ps1
+# PowerShell 7 也可以： pwsh -File .\v0.3\install.ps1
+```
+
+```bash
+# Linux / macOS
+./v0.3/install.sh
+```
 
 **卸载（卸干净）：**
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\install.ps1 -Uninstall
-# 想连记忆数据一起删：  ... -Uninstall -PurgeData
-```
-
 ```bash
-./install.sh --uninstall
-# 想连记忆数据一起删：  ./install.sh --uninstall --purge-data
+node dist/cli.js uninstall                  # 保留记忆数据（会打印路径）
+node dist/cli.js uninstall --purge-data     # 连记忆目录一起删
 ```
 
-卸载会删：插件目录、三个斜杠命令、`AGENTS.md` 里那段记忆策略（你自己的其他内容保留）；**默认保留记忆数据**（会打印路径）；加 `-PurgeData` / `--purge-data` 才删记忆目录。
+脚本等价写法：`.\v0.3\install.ps1 -Uninstall [-PurgeData]` / `./v0.3/install.sh --uninstall [--purge-data]`。
+
+卸载会删：插件目录、三个斜杠命令、`AGENTS.md` 里那段记忆策略（你自己的其他内容保留）；**默认保留记忆数据**（会打印路径）；加 `--purge-data` / `-PurgeData` 才删记忆目录。
 
 ### B. 任意 MCP 宿主（Claude Code / Codex / Cursor …）
 
-MCP server 就是一个 stdio 命令：
+MCP server 就是一个 stdio 命令——用预构建的 JS（Node ≥18）：
 
 ```
-node /绝对路径/agent-memory-plugin/v0.3/adapters/mcp/server.ts
+node /绝对路径/agent-memory-plugin/dist/adapters/mcp/server.js
 ```
 
-Windows 下在 JSON/TOML 里用正斜杠（`C:/path/to/...`）或转义反斜杠。
+不 clone 的话（`npx` + `git`）：
+
+```
+npx -y github:STGL-0000FF/agent-memory-plugin
+```
+
+对应的 TS 源码写法是 `node /绝对路径/agent-memory-plugin/v0.3/adapters/mcp/server.ts`（需要 Node ≥22.18 / 23+）。Windows 下在 JSON/TOML 里用正斜杠（`C:/path/to/...`）或转义反斜杠。
 
 1. 在宿主的 MCP 配置里指向上面的命令（下面给了示例；**具体语法以宿主当前官方文档为准**，这两段按官方文档编写、还没在真实 Claude Code / Codex 上实测）。
 2. 让模型知道策略：把 [`v0.3/instructions/AGENTS.md`](./v0.3/instructions/AGENTS.md) 的内容贴进 `CLAUDE.md`（Claude Code）或 `AGENTS.md`（Codex / 其他）。
@@ -126,18 +152,31 @@ Claude Code（项目根 `.mcp.json`）：
   "mcpServers": {
     "agent-memory": {
       "command": "node",
-      "args": ["/absolute/path/to/agent-memory-plugin/v0.3/adapters/mcp/server.ts"]
+      "args": ["/absolute/path/to/agent-memory-plugin/dist/adapters/mcp/server.js"]
     }
   }
 }
 ```
 
-Codex（`~/.codex/config.toml`）：
+不 clone 的写法（npx 从 GitHub 跑）：
+
+```json
+{
+  "mcpServers": {
+    "agent-memory": {
+      "command": "npx",
+      "args": ["-y", "github:STGL-0000FF/agent-memory-plugin"]
+    }
+  }
+}
+```
+
+Codex（`~/.codex/config.toml`；命令行一行：`codex mcp add agent-memory -- node /abs/path/dist/adapters/mcp/server.js`）：
 
 ```toml
 [mcp_servers.agent-memory]
 command = "node"
-args = ["/absolute/path/to/agent-memory-plugin/v0.3/adapters/mcp/server.ts"]
+args = ["/absolute/path/to/agent-memory-plugin/dist/adapters/mcp/server.js"]
 ```
 
 可选环境变量（`.mcp.json` 里放在 `"env": { ... }`；Codex TOML 放在同一张表里 `env = { ... }`）：
@@ -242,11 +281,12 @@ OpenCode 插件选项（在 `opencode.json` 里用对象形式传）：
 ## 开发与测试
 
 ```bash
-cd v0.3
-node --test tests        # 79 个用例；node:test + 临时目录 fixture，不碰真实记忆
+npm install              # 开发依赖（TypeScript、@types/node）—— 仅构建用
+npm run build            # 编译 v0.3/core + adapters/mcp + cli → dist/
+node --test v0.3/tests   # 92 个用例；node:test + 临时目录 fixture，不碰真实记忆
 ```
 
-Windows 也可以 `powershell -ExecutionPolicy Bypass -File .\test.ps1`（或 `pwsh -File .\test.ps1`）。
+发布包**运行时零依赖**。Windows 也可以用 `powershell -ExecutionPolicy Bypass -File .\v0.3\test.ps1`（或 `pwsh -File .\v0.3\test.ps1`）。
 
 ## 隐私与安全
 
