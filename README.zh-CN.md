@@ -28,9 +28,9 @@
 
 | 版本 | 时间 | 形态 | 说明 |
 |---|---|---|---|
-| `v0.1` | 2026-10 | 单文件 `plugin/global-memory/index.ts`（约 1,750 行） | 初始版本——已归档 |
+| `v0.1` | 2026-10 | 单文件（约 1,750 行） | 初始版本——已归档 |
 | `v0.2` | 2026-12 | 8 个模块 + 68 个测试 | 仅 OpenCode：模块化、域护栏、摘要层、`memory_review`、证据链、热层预算 |
-| **`v0.3`** | 2026-12 | **`core/` + `adapters/opencode` + `adapters/mcp` + CLI + `dist/` + 93 个测试** | **当前版本**：宿主无关核心、MCP 适配、OpenCode 适配（行为不变）、自动路径识别、安装/卸载 CLI 与脚本、预构建 JS（Node ≥18 可直接跑） |
+| **`v0.3`** | 2026-12 | **`core/` + `adapters/opencode` + `adapters/mcp` + CLI + `dist/` + 95 个测试** | **当前版本**：宿主无关核心、MCP 适配、OpenCode 适配（行为不变）、自动路径识别、安装/卸载 CLI 与脚本、预构建 JS（Node ≥18 可直接跑） |
 
 细节见 [CHANGELOG.md](./CHANGELOG.md)。
 
@@ -66,7 +66,7 @@ agent-memory-plugin/
     ├── instructions/     记忆策略文本（拷进 AGENTS.md / CLAUDE.md；中文）
     ├── commands/         OpenCode 斜杠命令（/remember /recall /memory）
     ├── memory-template/  新建 memory 根时放的 README
-    ├── tests/            93 个测试（node:test，临时目录 fixture）
+    ├── tests/            95 个测试（node:test，临时目录 fixture）
     ├── install.ps1       OpenCode 安装/卸载脚本（Windows，脚本形式）
     ├── install.sh        OpenCode 安装/卸载脚本（Linux / macOS，脚本形式）
     └── test.ps1          一键测试
@@ -103,11 +103,11 @@ opencode service restart
 
 不 clone 也可以：`npx -y github:STGL-0000FF/agent-memory-plugin install`
 
-安装会：把 `core/` + `adapters/opencode/` 复制到 `~/.config/opencode/plugins/global-memory/` 并生成入口 `index.ts`；删掉可能残留的 v0.2 根目录旧模块；把 `instructions/AGENTS.md` **按标记段**并入 `~/.config/opencode/AGENTS.md`（保留你其他指令）；复制 `commands/*.md` 到 `~/.config/opencode/commands/`；创建 memory 根和说明文件。
+安装会：把 `core/` + `adapters/opencode/` 复制到 `~/.config/opencode/plugins/memory/` 并生成入口 `index.ts`；删掉可能残留的 v0.2 根目录旧模块；把 `instructions/AGENTS.md` **按标记段**并入 `~/.config/opencode/AGENTS.md`（保留你其他指令）；复制 `commands/*.md` 到 `~/.config/opencode/commands/`；创建 memory 根和说明文件。
 
 可选参数：`--config-dir <dir>`——默认 Linux/macOS 为 `${XDG_CONFIG_HOME:-~/.config}/opencode`，Windows 为 `%USERPROFILE%\.config\opencode`。
 
-**从 v0.2 升级：** 直接跑同一个 v0.3 安装命令即可。已有记忆数据（`~/.config/opencode/memory`、`projects.json`、`review-state.json`）会沿用，插件目录里残留的 v0.2 根模块会自动删掉。
+**从 v0.2（或早期 v0.3 快照）升级：** 直接跑同一个安装命令即可。已有记忆数据（`~/.config/opencode/memory`、`projects.json`、`review-state.json`）会沿用；旧 v0.2 根模块、旧版 `plugins/global-memory` 目录和旧策略段会自动清理。
 
 **脚本形式（行为相同）：**
 
@@ -192,7 +192,6 @@ args = ["/absolute/path/to/agent-memory-plugin/dist/adapters/mcp/server.js"]
 |---|---|---|
 | `AGENT_MEMORY_HOME` | 全局记忆根（多个宿主/项目共用同一份） | `~/.config/opencode/memory` 存在则用它（兼容旧），否则 `~/.agent-memory` |
 | `AGENT_MEMORY_PROJECT_DIR` | 项目层所在目录 | 自动识别（见下） |
-| `OPENCODE_GLOBAL_MEMORY_DIR` | v0.2 的旧环境变量（仍兼容） | — |
 
 带显式路径的例子（`.mcp.json`）：
 
@@ -296,7 +295,7 @@ OpenCode 插件选项（在 `opencode.json` 里用对象形式传）：
 ```jsonc
 {
   "plugins": [
-    { "package": "./plugins/global-memory", "options": { "directory": "~/my-memory", "project_root": "canonical" } }
+    { "package": "./plugins/memory", "options": { "directory": "~/my-memory", "project_root": "canonical" } }
   ]
 }
 ```
@@ -309,7 +308,7 @@ OpenCode 插件选项（在 `opencode.json` 里用对象形式传）：
 ```bash
 npm install              # 开发依赖（TypeScript、@types/node）—— 仅构建用
 npm run build            # 编译 v0.3/core + adapters/mcp + cli → dist/
-npm test                 # 93 个用例（node --test "v0.3/tests/*.test.ts"）；临时目录 fixture，不碰真实记忆
+npm test                 # 95 个用例（node --test "v0.3/tests/*.test.ts"）；临时目录 fixture，不碰真实记忆
 ```
 
 本包**运行时零依赖**（运行时不需要安装任何东西）。Windows 也可以用 `powershell -ExecutionPolicy Bypass -File .\v0.3\test.ps1`（或 `pwsh -File .\v0.3\test.ps1`）。
@@ -318,7 +317,7 @@ npm test                 # 93 个用例（node --test "v0.3/tests/*.test.ts"）�
 
 - **启动 MCP server 或测试报 `SyntaxError` / `Unknown file extension ".ts"`** → Node 版本太旧，跑不了 TS 源码（`v0.3/*.ts`）。用预构建的 `dist/`（Node ≥18），或升级到 Node ≥22.18 / 23+。
 - **MCP 宿主里看不到工具** → 看宿主的 MCP 日志（server 日志打到 stderr）。用 `npx github:` 方式首次启动可能要 ~20 秒（npm 在准备包）：先在终端跑一次 `npx -y github:STGL-0000FF/agent-memory-plugin --version`，或者用 clone 后的 `dist/` 路径（秒启动）。
-- **OpenCode 里看不到记忆工具** → 跑 `opencode service restart`；确认 `~/.config/opencode/plugins/global-memory/index.ts` 存在、`~/.config/opencode/AGENTS.md` 里有 `<!-- global-memory:begin -->` … `<!-- global-memory:end -->` 段；看 OpenCode 日志里有没有 `[global-memory] v0.3.0 loaded`。
+- **OpenCode 里看不到记忆工具** → 跑 `opencode service restart`；确认 `~/.config/opencode/plugins/memory/index.ts` 存在、`~/.config/opencode/AGENTS.md` 里有 `<!-- memory:begin -->` … `<!-- memory:end -->` 段；看 OpenCode 日志里有没有 `[memory] v0.3.0 loaded`。
 - **项目记忆写到了错的目录**（MCP 宿主）→ 显式设 `AGENT_MEMORY_PROJECT_DIR`（或传 `--project <dir>`）。
 
 ## 隐私与安全

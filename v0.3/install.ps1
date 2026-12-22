@@ -1,4 +1,4 @@
-# Installs (or updates) / uninstalls the global-memory OpenCode adapter in the config dir.
+# Installs (or updates) / uninstalls the memory OpenCode adapter in the config dir.
 #
 # Usage:
 #   powershell -ExecutionPolicy Bypass -File .\install.ps1
@@ -12,7 +12,7 @@
 # explicitly as UTF-8 instead.
 #
 # Installed:
-#   <ConfigDir>\plugins\global-memory\
+#   <ConfigDir>\plugins\memory\
 #     index.ts                     entry (re-exports the OpenCode adapter; auto-discovered by OpenCode)
 #     core\*.ts                    host-agnostic core (layout / ops / api / tools / storage / ...)
 #     adapters\opencode\index.ts   OpenCode V2 adapter (9 tools + 3 session hooks)
@@ -21,12 +21,14 @@
 #   <ConfigDir>\memory\                          memory store
 #
 # Install also removes legacy v0.2 root modules (types.ts, text.ts, storage.ts,
-# search.ts, domain.ts, review.ts, source.ts) if they are left at the plugin root.
+# search.ts, domain.ts, review.ts, source.ts) if they are left at the plugin root,
+# the legacy plugin directory (<ConfigDir>\plugins\global-memory) and legacy
+# AGENTS.md markers (<!-- global-memory:begin/end -->).
 #
 # Uninstall (-Uninstall) removes:
-#   <ConfigDir>\plugins\global-memory\ (whole directory)
+#   <ConfigDir>\plugins\memory\ (whole directory; plus legacy plugins\global-memory if present)
 #   <ConfigDir>\commands\{remember,recall,memory}.md (only these three)
-#   the <!-- global-memory:begin --> ... <!-- global-memory:end --> section in <ConfigDir>\AGENTS.md
+#   the <!-- memory:begin --> ... <!-- memory:end --> section in <ConfigDir>\AGENTS.md
 # Memory data (<ConfigDir>\memory) is KEPT by default; pass -PurgeData to delete it too.
 #
 # The adapter imports the core with relative paths (../../core/*.ts), so the layout above
@@ -59,19 +61,36 @@ function Write-Utf8NoBom([string]$Path, [string]$Text) {
   [System.IO.File]::WriteAllText($Path, $Text, $utf8NoBom)
 }
 
-$pluginTarget = Join-Path $ConfigDir "plugins\global-memory"
+function Remove-MarkerSection([string]$Text, [string]$BeginMarker, [string]$EndMarker) {
+  $startAt = $Text.IndexOf($BeginMarker)
+  if ($startAt -lt 0) { return $Text }
+  $endAt = $Text.IndexOf($EndMarker, $startAt)
+  if ($endAt -ge 0) {
+    $endAt = $endAt + $EndMarker.Length
+  } else {
+    $endAt = $Text.Length
+  }
+  $remaining = $Text.Substring(0, $startAt) + $Text.Substring($endAt)
+  if ($remaining.Trim().Length -eq 0) { return "" }
+  return $remaining.TrimEnd() + "`r`n"
+}
+
+$pluginTarget = Join-Path $ConfigDir "plugins\memory"
+$legacyPluginTarget = Join-Path $ConfigDir "plugins\global-memory"
 $commandTarget = Join-Path $ConfigDir "commands"
 $agentsPath = Join-Path $ConfigDir "AGENTS.md"
 $memoryRoot = Join-Path $ConfigDir "memory"
-$markerBegin = "<!-- global-memory:begin -->"
-$markerEnd = "<!-- global-memory:end -->"
+$markerBegin = "<!-- memory:begin -->"
+$markerEnd = "<!-- memory:end -->"
+$legacyMarkerBegin = "<!-- global-memory:begin -->"
+$legacyMarkerEnd = "<!-- global-memory:end -->"
 
 Write-Host "config dir: $ConfigDir"
 
 # ------------------------------------------------------------------ uninstall
 
 if ($Uninstall) {
-  Write-Host "Uninstalling global-memory ..."
+  Write-Host "Uninstalling memory ..."
 
   # 1. plugin directory
   if (Test-Path -LiteralPath $pluginTarget) {
@@ -79,6 +98,10 @@ if ($Uninstall) {
     Write-Host "  [ok] removed plugin  -> $pluginTarget"
   } else {
     Write-Host "  [skip] plugin not found: $pluginTarget"
+  }
+  if (Test-Path -LiteralPath $legacyPluginTarget) {
+    Remove-Item -LiteralPath $legacyPluginTarget -Recurse -Force
+    Write-Host "  [ok] removed legacy plugin -> $legacyPluginTarget"
   }
   # remove the plugins directory if it is now empty (only if empty - user files are never touched)
   $pluginsDir = Join-Path $ConfigDir "plugins"
@@ -100,36 +123,29 @@ if ($Uninstall) {
   if ($removedCommands.Count -gt 0) {
     Write-Host ("  [ok] removed commands: " + ($removedCommands -join ", "))
   } else {
-    Write-Host "  [skip] no global-memory commands found in $commandTarget"
+    Write-Host "  [skip] no memory commands found in $commandTarget"
   }
   if ((Test-Path -LiteralPath $commandTarget) -and (@(Get-ChildItem -LiteralPath $commandTarget -Force).Count -eq 0)) {
     Remove-Item -LiteralPath $commandTarget -Force
     Write-Host "  [ok] removed empty dir -> $commandTarget"
   }
 
-  # 3. AGENTS.md marker section (markers included; other content kept)
+  # 3. AGENTS.md marker section (current + legacy markers; other content kept)
   if (Test-Path -LiteralPath $agentsPath) {
     $current = Read-Utf8 $agentsPath
-    $startAt = $current.IndexOf($markerBegin)
-    if ($startAt -ge 0) {
-      $endAt = $current.IndexOf($markerEnd, $startAt)
-      if ($endAt -ge 0) {
-        $endAt = $endAt + $markerEnd.Length
-      } else {
-        $endAt = $current.Length
-      }
-      $remaining = $current.Substring(0, $startAt) + $current.Substring($endAt)
-      if ($remaining.Trim().Length -eq 0) {
+    $updated = Remove-MarkerSection $current $markerBegin $markerEnd
+    $updated = Remove-MarkerSection $updated $legacyMarkerBegin $legacyMarkerEnd
+    if ($updated -ne $current) {
+      if ($updated.Trim().Length -eq 0) {
         # the file only held our section - delete it to leave no residue
         Remove-Item -LiteralPath $agentsPath -Force
-        Write-Host "  [ok] removed global-memory section from AGENTS.md (empty file deleted)"
+        Write-Host "  [ok] removed memory section from AGENTS.md (empty file deleted)"
       } else {
-        $updated = $remaining.TrimEnd() + "`r`n"
         Write-Utf8NoBom $agentsPath $updated
-        Write-Host "  [ok] removed global-memory section from AGENTS.md"
+        Write-Host "  [ok] removed memory section from AGENTS.md"
       }
     } else {
-      Write-Host "  [skip] no global-memory section markers in AGENTS.md"
+      Write-Host "  [skip] no memory section markers in AGENTS.md"
     }
   } else {
     Write-Host "  [skip] AGENTS.md not found: $agentsPath"
@@ -172,6 +188,12 @@ $entryText = "export { default } from ""./adapters/opencode/index.ts""" + "`n"
 Write-Utf8NoBom (Join-Path $pluginTarget "index.ts") $entryText
 Write-Host "  [ok] plugin  -> $pluginTarget (core + adapters\opencode + index.ts)"
 
+# 1a. remove the legacy plugin directory (plugins\global-memory) if present
+if (Test-Path -LiteralPath $legacyPluginTarget) {
+  Remove-Item -LiteralPath $legacyPluginTarget -Recurse -Force
+  Write-Host "  [ok] removed legacy plugin -> $legacyPluginTarget"
+}
+
 # 1b. remove legacy v0.2 root modules left at the plugin root
 #     (only these exact file names; core\ and adapters\ are untouched)
 $legacyRootModules = @("types.ts", "text.ts", "storage.ts", "search.ts", "domain.ts", "review.ts", "source.ts")
@@ -196,6 +218,12 @@ New-Item -ItemType Directory -Force -Path $ConfigDir | Out-Null
 
 if (Test-Path -LiteralPath $agentsPath) {
   $current = Read-Utf8 $agentsPath
+  $migrated = $false
+  $stripped = Remove-MarkerSection $current $legacyMarkerBegin $legacyMarkerEnd
+  if ($stripped -ne $current) {
+    $current = $stripped
+    $migrated = $true
+  }
   $startAt = $current.IndexOf($markerBegin)
   if ($startAt -ge 0) {
     $endAt = $current.IndexOf($markerEnd, $startAt)
@@ -206,11 +234,17 @@ if (Test-Path -LiteralPath $agentsPath) {
     }
     $updated = $current.Substring(0, $startAt) + $policy + $current.Substring($endAt)
     Write-Host "  [ok] AGENTS.md section updated"
+  } elseif ($current.Trim().Length -eq 0) {
+    $updated = $policy + "`r`n"
+    Write-Host "  [ok] AGENTS.md created"
   } else {
     $updated = $current.TrimEnd() + "`r`n`r`n" + $policy + "`r`n"
     Write-Host "  [ok] AGENTS.md section appended (existing content kept)"
   }
   Write-Utf8NoBom $agentsPath $updated
+  if ($migrated) {
+    Write-Host "  [ok] removed legacy AGENTS.md section (migrated)"
+  }
 } else {
   Write-Utf8NoBom $agentsPath ($policy + "`r`n")
   Write-Host "  [ok] AGENTS.md created"

@@ -415,7 +415,7 @@ test("证据链: remove(permanent) 清理该条目的来源快照目录", async 
 test("证据链: memory_review 摘要与报告含源校验统计（只报告，不改条目）", async (t) => {
   const { dir, cleanup } = await makeTempDir("gm-source-")
   t.after(cleanup)
-  const globalStore = new Store("global", join(dir, "global-memory"))
+  const globalStore = new Store("global", join(dir, "global-store"))
   const projectStore = new Store("project", join(dir, "proj", ".opencode", "memory"))
   const sourceFile = join(dir, "rev-src.txt")
   await writeFile(sourceFile, "v1", "utf8")

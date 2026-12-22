@@ -56,7 +56,7 @@ test("resolveConfigDir: 空白值回退到下一优先级，并拒绝文件系�
 // ------------------------------------------------------------------ mergeAgentsPolicy / removeAgentsPolicy
 
 test("mergeAgentsPolicy: 新建 / 追加 / 替换 三种动作", () => {
-  const policy = "<!-- global-memory:begin -->\nPOLICY\n<!-- global-memory:end -->"
+  const policy = "<!-- memory:begin -->\nPOLICY\n<!-- memory:end -->"
 
   const created = mergeAgentsPolicy(undefined, policy)
   assert.equal(created.action, "created")
@@ -73,14 +73,14 @@ test("mergeAgentsPolicy: 新建 / 追加 / 替换 三种动作", () => {
 })
 
 test("mergeAgentsPolicy: 重复合并不累积；缺少 end 标记时替换到文件末尾；保留 CRLF", () => {
-  const policy = "<!-- global-memory:begin -->\nP\n<!-- global-memory:end -->"
+  const policy = "<!-- memory:begin -->\nP\n<!-- memory:end -->"
   const first = mergeAgentsPolicy("user\n", policy)
   const second = mergeAgentsPolicy(first.content, policy)
   assert.equal(second.action, "updated")
   assert.equal(second.content, first.content)
-  assert.equal(second.content.split("<!-- global-memory:begin -->").length, 2)
+  assert.equal(second.content.split("<!-- memory:begin -->").length, 2)
 
-  const noEnd = mergeAgentsPolicy("head\n<!-- global-memory:begin -->\nOLD\nmore old\n", policy)
+  const noEnd = mergeAgentsPolicy("head\n<!-- memory:begin -->\nOLD\nmore old\n", policy)
   assert.equal(noEnd.content, `head\n${policy}`)
 
   const crlf = mergeAgentsPolicy("line1\r\nline2\r\n", policy)
@@ -89,11 +89,11 @@ test("mergeAgentsPolicy: 重复合并不累积；缺少 end 标记时替换到�
 })
 
 test("removeAgentsPolicy: 删除标记段保留外部内容；无标记不变；只剩标记则清空", () => {
-  const policy = "<!-- global-memory:begin -->\nP\n<!-- global-memory:end -->"
+  const policy = "<!-- memory:begin -->\nP\n<!-- memory:end -->"
   const removed = removeAgentsPolicy(`before\n${policy}\nafter\n`)
   assert.equal(removed.removed, true)
   assert.equal(removed.content, "before\n\nafter\n")
-  assert.equal(removed.content.includes("global-memory"), false)
+  assert.equal(removed.content.includes("memory:begin"), false)
 
   const untouched = removeAgentsPolicy("plain\ncontent")
   assert.equal(untouched.removed, false)
@@ -110,7 +110,7 @@ test("installOpenCode: 拷贝 TS 源码、合并 AGENTS、命令、记忆模板�
   const { dir, cleanup } = await makeTempDir("gm-cli-")
   try {
     const configDir = join(dir, "opencode")
-    const pluginDir = join(configDir, "plugins", "global-memory")
+    const pluginDir = join(configDir, "plugins", "memory")
     await mkdir(pluginDir, { recursive: true })
     // legacy v0.2 root modules + an unrelated file that must be kept
     await writeFile(join(pluginDir, "types.ts"), "// old\n", "utf8")
@@ -194,7 +194,65 @@ test("installOpenCode: 新建配置目录时创建 AGENTS.md 与 memory/README.m
       await readUtf8(join(V03_DIR, "memory-template", "README.md")),
     )
     const agents = await readUtf8(join(configDir, "AGENTS.md"))
-    assert.ok(agents.startsWith("<!-- global-memory:begin -->"))
+    assert.ok(agents.startsWith("<!-- memory:begin -->"))
+  } finally {
+    await cleanup()
+  }
+})
+
+test("installOpenCode: 迁移旧命名（plugins/global-memory 与旧标记段），不丢用户内容", async () => {
+  const { dir, cleanup } = await makeTempDir("gm-cli-legacy-")
+  try {
+    const configDir = join(dir, "opencode")
+    const legacyDir = join(configDir, "plugins", "global-memory")
+    await mkdir(legacyDir, { recursive: true })
+    await writeFile(join(legacyDir, "index.ts"), "// old\n", "utf8")
+    await mkdir(join(configDir, "memory", "entries"), { recursive: true })
+    await writeFile(join(configDir, "memory", "entries", "keep.md"), "kept\n", "utf8")
+    await writeFile(
+      join(configDir, "AGENTS.md"),
+      "# My rules\n\n<!-- global-memory:begin -->\nOLD POLICY\n<!-- global-memory:end -->\n\ntail\n",
+      "utf8",
+    )
+
+    const result = installOpenCode({ configDir, sourceDir: V03_DIR, log: noopLog })
+    assert.equal(result.legacyPluginRemoved, true)
+    assert.equal(result.legacyAgentsMigrated, true)
+    assert.equal(existsSync(legacyDir), false)
+    assert.equal(existsSync(join(configDir, "plugins", "memory", "index.ts")), true)
+
+    const agents = await readUtf8(join(configDir, "AGENTS.md"))
+    assert.equal(agents.includes("<!-- global-memory:begin -->"), false)
+    assert.ok(agents.startsWith("# My rules\n"))
+    assert.ok(agents.includes("<!-- memory:begin -->"))
+    assert.ok(agents.includes("tail"))
+    // memory data untouched
+    assert.equal(await readUtf8(join(configDir, "memory", "entries", "keep.md")), "kept\n")
+  } finally {
+    await cleanup()
+  }
+})
+
+test("uninstallOpenCode: 清理旧命名（plugins/global-memory 与旧标记段）残留", async () => {
+  const { dir, cleanup } = await makeTempDir("gm-cli-legacy-un-")
+  try {
+    const configDir = join(dir, "opencode")
+    const legacyDir = join(configDir, "plugins", "global-memory")
+    await mkdir(legacyDir, { recursive: true })
+    await writeFile(join(legacyDir, "index.ts"), "// old\n", "utf8")
+    await writeFile(
+      join(configDir, "AGENTS.md"),
+      "mine\n<!-- global-memory:begin -->\nOLD\n<!-- global-memory:end -->\n",
+      "utf8",
+    )
+
+    const result = uninstallOpenCode({ configDir, log: noopLog })
+    assert.equal(result.legacyPluginRemoved, true)
+    assert.equal(result.pluginRemoved, false)
+    assert.equal(result.agentsSectionRemoved, true)
+    assert.equal(existsSync(legacyDir), false)
+    assert.equal(existsSync(join(configDir, "plugins")), false)
+    assert.equal(await readUtf8(join(configDir, "AGENTS.md")), "mine\n")
   } finally {
     await cleanup()
   }
@@ -217,7 +275,7 @@ test("uninstallOpenCode: 默认保留 memory 数据，并清理插件/命令/AGE
     assert.equal(result.agentsSectionRemoved, true)
     assert.equal(result.memoryPurged, false)
     assert.equal(result.memoryKeptPath, join(configDir, "memory"))
-    assert.equal(existsSync(join(configDir, "plugins", "global-memory")), false)
+    assert.equal(existsSync(join(configDir, "plugins", "memory")), false)
     assert.equal(existsSync(join(configDir, "commands", "remember.md")), false)
     assert.equal(existsSync(join(configDir, "commands", "recall.md")), false)
     assert.equal(existsSync(join(configDir, "commands", "memory.md")), false)
@@ -313,17 +371,17 @@ test("dist/cli.js: install / uninstall --purge-data 在临时目录端到端可�
     assert.match(install.stdout, /config dir:/)
     assert.match(install.stdout, /opencode service restart/)
 
-    assert.equal(existsSync(join(configDir, "plugins", "global-memory", "index.ts")), true)
+    assert.equal(existsSync(join(configDir, "plugins", "memory", "index.ts")), true)
     assert.equal(
-      existsSync(join(configDir, "plugins", "global-memory", "adapters", "opencode", "index.ts")),
+      existsSync(join(configDir, "plugins", "memory", "adapters", "opencode", "index.ts")),
       true,
     )
-    const coreFiles = await listNames(join(configDir, "plugins", "global-memory", "core"))
+    const coreFiles = await listNames(join(configDir, "plugins", "memory", "core"))
     assert.ok(coreFiles.includes("types.ts"))
     assert.equal(coreFiles.some((n) => n.endsWith(".js")), false)
     assert.equal(existsSync(join(configDir, "commands", "remember.md")), true)
     assert.equal(existsSync(join(configDir, "memory", "README.md")), true)
-    assert.match(await readUtf8(join(configDir, "AGENTS.md")), /<!-- global-memory:begin -->/)
+    assert.match(await readUtf8(join(configDir, "AGENTS.md")), /<!-- memory:begin -->/)
 
     const uninstall = spawnSync(
       process.execPath,
@@ -332,7 +390,7 @@ test("dist/cli.js: install / uninstall --purge-data 在临时目录端到端可�
     )
     assert.equal(uninstall.status, 0, uninstall.stderr)
     assert.match(uninstall.stdout, /\[keep\] memory data kept/)
-    assert.equal(existsSync(join(configDir, "plugins", "global-memory")), false)
+    assert.equal(existsSync(join(configDir, "plugins", "memory")), false)
     assert.equal(existsSync(join(configDir, "plugins")), false)
     assert.equal(existsSync(join(configDir, "commands")), false)
     assert.equal(existsSync(join(configDir, "AGENTS.md")), false)

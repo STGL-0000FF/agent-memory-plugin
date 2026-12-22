@@ -1,5 +1,5 @@
 // T6-4 负向测试说明（手动验证，验证完务必恢复，不要提交注入的缺陷）：
-//   1) 把 plugin/global-memory/domain.ts 的 NEW_DOMAIN_MIN_BODY_TOKENS 从 20 改成 999
+//   1) 把 v0.2 domain.ts 的 NEW_DOMAIN_MIN_BODY_TOKENS 从 20 改成 999
 //      → 「autoDomain: 标签种子优先（6 个验收用例）」的 srm 新建、「中文标签 → 中文域名」、「14 个时可新建」应变红；恢复后绿。
 //   2) 把 domain.ts 的 NON_BUILTIN_DOMAIN_LIMIT 从 15 改成 0
 //      → 「autoDomain: 非内置域达到 15 个上限 → 拦截新建，14 个时可新建」应变红；恢复后绿。

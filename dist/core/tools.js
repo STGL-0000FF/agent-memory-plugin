@@ -1,7 +1,7 @@
 /**
  * 9 个记忆工具的共享定义（宿主无关）。
  *
- * name / description / input schema 与 v0.2 plugin/global-memory/index.ts 逐字一致：
+ * name / description / input schema 与 v0.2 逐字一致：
  *   - OpenCode 适配器（adapters/opencode）把 TOOL_DEFINITIONS 注册到 ctx.tool.transform（namespace: "memory"）
  *   - MCP 适配器（adapters/mcp）把它们以 memory_<name> 暴露成 MCP tools
  */

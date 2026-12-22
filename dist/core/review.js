@@ -200,7 +200,7 @@ export async function readReviewStateFile(path, today) {
     }
     catch (error) {
         if (codeOf(error) !== "ENOENT") {
-            console.error(`[global-memory] 读取 review-state 失败（${path}）：${errorText(error)}`);
+            console.error(`[memory] 读取 review-state 失败（${path}）：${errorText(error)}`);
         }
         return null;
     }
@@ -208,7 +208,7 @@ export async function readReviewStateFile(path, today) {
         return normalizeReviewState(JSON.parse(raw), today);
     }
     catch (error) {
-        console.error(`[global-memory] 解析 review-state 失败（${path}）：${errorText(error)}`);
+        console.error(`[memory] 解析 review-state 失败（${path}）：${errorText(error)}`);
         return null;
     }
 }
@@ -243,7 +243,7 @@ export async function ensureReviewState(globalRoot, now = new Date()) {
             if (existing)
                 return existing;
             // 损坏：重写默认状态（promoted_signatures 丢失的风险在日志里说明）
-            console.error(`[global-memory] review-state 内容无效，已重置为默认状态（${path}）`);
+            console.error(`[memory] review-state 内容无效，已重置为默认状态（${path}）`);
         }
         const state = defaultReviewState(today);
         await writeReviewState(globalRoot, state, path);
@@ -251,7 +251,7 @@ export async function ensureReviewState(globalRoot, now = new Date()) {
         return state;
     }
     catch (error) {
-        console.error(`[global-memory] 初始化 review-state 失败：${errorText(error)}`);
+        console.error(`[memory] 初始化 review-state 失败：${errorText(error)}`);
         return null;
     }
 }
@@ -303,7 +303,7 @@ export async function maybeRemindReview(globalRoot, now = new Date(), options) {
     }
     catch (error) {
         if (codeOf(error) !== "ENOENT") {
-            console.error(`[global-memory] 检查 review 提醒失败：${errorText(error)}`);
+            console.error(`[memory] 检查 review 提醒失败：${errorText(error)}`);
         }
         return null;
     }
@@ -332,7 +332,7 @@ export async function maybeRemindReview(globalRoot, now = new Date(), options) {
         await writeReviewState(globalRoot, decision.nextState, path);
     }
     catch (error) {
-        console.error(`[global-memory] 写入 review 提醒状态失败：${errorText(error)}`);
+        console.error(`[memory] 写入 review 提醒状态失败：${errorText(error)}`);
         if (useCache)
             rememberFile(path, info, today);
         return null;
@@ -372,7 +372,7 @@ export async function readProjectsRegistry(globalRoot, projectsPath) {
     }
     catch (error) {
         if (codeOf(error) !== "ENOENT") {
-            console.error(`[global-memory] 读取 projects.json 失败（${path}）：${errorText(error)}`);
+            console.error(`[memory] 读取 projects.json 失败（${path}）：${errorText(error)}`);
         }
         return [];
     }
@@ -393,7 +393,7 @@ export async function readProjectsRegistry(globalRoot, projectsPath) {
         return dedupePaths(out);
     }
     catch (error) {
-        console.error(`[global-memory] 解析 projects.json 失败（已忽略）：${errorText(error)}`);
+        console.error(`[memory] 解析 projects.json 失败（已忽略）：${errorText(error)}`);
         return [];
     }
 }
@@ -418,7 +418,7 @@ export async function registerProject(globalRoot, projectRoot) {
         return true;
     }
     catch (error) {
-        console.error(`[global-memory] 登记项目层失败（${projectRoot}）：${errorText(error)}`);
+        console.error(`[memory] 登记项目层失败（${projectRoot}）：${errorText(error)}`);
         return false;
     }
 }

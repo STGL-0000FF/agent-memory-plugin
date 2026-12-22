@@ -68,7 +68,7 @@ type World = {
 
 async function makeWorld(): Promise<World> {
   const { dir, cleanup } = await makeTempDir("gm-review-")
-  const globalRoot = join(dir, "global-memory")
+  const globalRoot = join(dir, "global-store")
   const projectRoot = join(dir, "projA", ".opencode", "memory")
   const otherRoot = join(dir, "projB", ".opencode", "memory")
   const globalStore = new Store("global", globalRoot)

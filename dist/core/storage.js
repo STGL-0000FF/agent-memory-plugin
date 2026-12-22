@@ -285,7 +285,7 @@ export class Store {
             await this.writeIndex(knownEntries);
         }
         catch (error) {
-            console.error(`[global-memory] 写索引失败（${this.label}）：${errorText(error)}`);
+            console.error(`[memory] 写索引失败（${this.label}）：${errorText(error)}`);
         }
     }
     /** 写入（覆盖）已有条目：临时文件 + rename 原子替换；exclusive 时目标已存在会抛 EEXIST。 */
@@ -318,7 +318,7 @@ export class Store {
         }
         catch (error) {
             if (codeOf(error) !== "ENOENT") {
-                console.error(`[global-memory] 读取旧版本失败（${this.label} ${id}）：${errorText(error)}`);
+                console.error(`[memory] 读取旧版本失败（${this.label} ${id}）：${errorText(error)}`);
             }
             return;
         }
@@ -329,7 +329,7 @@ export class Store {
             await writeFile(join(dir, `${stampText}-${Math.random().toString(36).slice(2, 6)}.md`), previous, "utf8");
         }
         catch (error) {
-            console.error(`[global-memory] 保存历史版本失败（${this.label} ${id}）：${errorText(error)}`);
+            console.error(`[memory] 保存历史版本失败（${this.label} ${id}）：${errorText(error)}`);
         }
     }
     async historyCount(id) {
@@ -339,7 +339,7 @@ export class Store {
         }
         catch (error) {
             if (codeOf(error) !== "ENOENT") {
-                console.error(`[global-memory] 读取历史版本失败（${this.label} ${id}）：${errorText(error)}`);
+                console.error(`[memory] 读取历史版本失败（${this.label} ${id}）：${errorText(error)}`);
             }
             return 0;
         }
@@ -353,7 +353,7 @@ export class Store {
         }
         catch (error) {
             if (codeOf(error) !== "ENOENT") {
-                console.error(`[global-memory] 读取待迁移历史失败（${this.label} ${id}）：${errorText(error)}`);
+                console.error(`[memory] 读取待迁移历史失败（${this.label} ${id}）：${errorText(error)}`);
             }
             return { moved: 0, failed: 0 };
         }
@@ -381,7 +381,7 @@ export class Store {
                 await rm(sourceDir, { recursive: true, force: true });
             }
             catch (error) {
-                console.error(`[global-memory] 清理已迁移历史目录失败（${this.label} ${id}）：${errorText(error)}`);
+                console.error(`[memory] 清理已迁移历史目录失败（${this.label} ${id}）：${errorText(error)}`);
             }
         }
         return { moved, failed };
@@ -396,7 +396,7 @@ export class Store {
         }
         catch (error) {
             if (codeOf(error) !== "ENOENT") {
-                console.error(`[global-memory] 读取待迁移来源快照失败（${this.label} ${id}）：${errorText(error)}`);
+                console.error(`[memory] 读取待迁移来源快照失败（${this.label} ${id}）：${errorText(error)}`);
             }
             return { moved: 0, failed: 0 };
         }
@@ -424,7 +424,7 @@ export class Store {
                 await rm(sourceDir, { recursive: true, force: true });
             }
             catch (error) {
-                console.error(`[global-memory] 清理已迁移来源快照目录失败（${this.label} ${id}）：${errorText(error)}`);
+                console.error(`[memory] 清理已迁移来源快照目录失败（${this.label} ${id}）：${errorText(error)}`);
             }
         }
         return { moved, failed };
@@ -473,7 +473,7 @@ export class Store {
         }
         catch (error) {
             if (codeOf(error) !== "ENOENT") {
-                console.error(`[global-memory] 读取待归档条目失败（${this.label} ${id}）：${errorText(error)}`);
+                console.error(`[memory] 读取待归档条目失败（${this.label} ${id}）：${errorText(error)}`);
             }
             return false;
         }
@@ -511,7 +511,7 @@ export class Store {
         }
         catch (error) {
             if (codeOf(error) !== "ENOENT") {
-                console.error(`[global-memory] 读取归档目录失败（${this.label} ${id}）：${errorText(error)}`);
+                console.error(`[memory] 读取归档目录失败（${this.label} ${id}）：${errorText(error)}`);
             }
             return;
         }
@@ -522,7 +522,7 @@ export class Store {
             if (!match)
                 continue;
             await unlink(this.assertInside(this.archiveDirectory, join(this.archiveDirectory, file), "archive/")).catch((error) => {
-                console.error(`[global-memory] 清理归档失败（${this.label} ${file}）：${errorText(error)}`);
+                console.error(`[memory] 清理归档失败（${this.label} ${file}）：${errorText(error)}`);
             });
         }
     }
@@ -533,7 +533,7 @@ export class Store {
         }
         catch (error) {
             if (codeOf(error) !== "ENOENT") {
-                console.error(`[global-memory] 读取待删除条目失败（${this.label} ${id}）：${errorText(error)}`);
+                console.error(`[memory] 读取待删除条目失败（${this.label} ${id}）：${errorText(error)}`);
             }
             return false;
         }
@@ -550,7 +550,7 @@ export class Store {
             await rm(this.historyPath(id), { recursive: true, force: true });
         }
         catch (error) {
-            console.error(`[global-memory] 清理历史版本失败（${this.label} ${id}）：${errorText(error)}`);
+            console.error(`[memory] 清理历史版本失败（${this.label} ${id}）：${errorText(error)}`);
         }
         await this.removeArchives(id);
         try {
@@ -558,7 +558,7 @@ export class Store {
             await rm(snapshotDir, { recursive: true, force: true });
         }
         catch (error) {
-            console.error(`[global-memory] 清理来源快照失败（${this.label} ${id}）：${errorText(error)}`);
+            console.error(`[memory] 清理来源快照失败（${this.label} ${id}）：${errorText(error)}`);
         }
         await this.refreshIndex();
         return true;
@@ -575,7 +575,7 @@ export class Store {
             await appendFile(this.usagePath, line, "utf8");
         }
         catch (error) {
-            console.error(`[global-memory] 记录使用失败（${this.label} ${id}）：${errorText(error)}`);
+            console.error(`[memory] 记录使用失败（${this.label} ${id}）：${errorText(error)}`);
             return;
         }
         try {
@@ -590,7 +590,7 @@ export class Store {
                 await this.rotateUsage();
         }
         catch (error) {
-            console.error(`[global-memory] usage.jsonl 轮转失败（${this.label}）：${errorText(error)}`);
+            console.error(`[memory] usage.jsonl 轮转失败（${this.label}）：${errorText(error)}`);
         }
     }
     /** 只保留最近 USAGE_MAX_LINES 行；tmp + rename 原子替换，失败留给调用方记日志。 */
@@ -621,7 +621,7 @@ export class Store {
         }
         catch (error) {
             if (codeOf(error) !== "ENOENT") {
-                console.error(`[global-memory] 读取使用记录失败（${this.label}）：${errorText(error)}`);
+                console.error(`[memory] 读取使用记录失败（${this.label}）：${errorText(error)}`);
             }
         }
         const map = new Map();
@@ -652,7 +652,7 @@ export class Store {
         }
         catch (error) {
             if (codeOf(error) !== "ENOENT") {
-                console.error(`[global-memory] 读取使用记录失败（${this.label}）：${errorText(error)}`);
+                console.error(`[memory] 读取使用记录失败（${this.label}）：${errorText(error)}`);
             }
         }
         const out = [];
@@ -685,7 +685,7 @@ export class Store {
         }
         catch (error) {
             if (codeOf(error) !== "ENOENT") {
-                console.error(`[global-memory] 读取 .gitignore 失败（${this.root}）：${errorText(error)}`);
+                console.error(`[memory] 读取 .gitignore 失败（${this.root}）：${errorText(error)}`);
             }
         }
         if (ignoreExisting === undefined) {
@@ -693,7 +693,7 @@ export class Store {
                 await writeFile(ignore, "*\n", "utf8");
             }
             catch (error) {
-                console.error(`[global-memory] 写入 .gitignore 失败（${this.root}）：${errorText(error)}`);
+                console.error(`[memory] 写入 .gitignore 失败（${this.root}）：${errorText(error)}`);
             }
         }
         const readme = join(this.root, "README.md");
@@ -703,7 +703,7 @@ export class Store {
         }
         catch (error) {
             if (codeOf(error) !== "ENOENT") {
-                console.error(`[global-memory] 读取 README 失败（${this.root}）：${errorText(error)}`);
+                console.error(`[memory] 读取 README 失败（${this.root}）：${errorText(error)}`);
             }
         }
         if (existing === undefined) {
@@ -711,7 +711,7 @@ export class Store {
                 await writeFile(readme, PROJECT_README, "utf8");
             }
             catch (error) {
-                console.error(`[global-memory] 写入 README 失败（${this.root}）：${errorText(error)}`);
+                console.error(`[memory] 写入 README 失败（${this.root}）：${errorText(error)}`);
             }
         }
     }
@@ -723,7 +723,7 @@ export class Store {
             await rename(tmp, target);
         }
         catch (error) {
-            console.error(`[global-memory] writeIndex failed: ${target} -> ${errorText(error)}`);
+            console.error(`[memory] writeIndex failed: ${target} -> ${errorText(error)}`);
             await unlink(tmp).catch(() => undefined);
         }
     }
@@ -733,7 +733,7 @@ export class Store {
         const lines = [
             `# ${this.label}记忆索引`,
             "",
-            `_自动生成（global-memory v${PLUGIN_VERSION}），共 ${entries.length} 条，更新时间 ${nowIso()}_`,
+            `_自动生成（memory v${PLUGIN_VERSION}），共 ${entries.length} 条，更新时间 ${nowIso()}_`,
             "",
             `目录：\`${this.root}\``,
             "",

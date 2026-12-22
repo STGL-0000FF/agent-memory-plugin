@@ -1,5 +1,5 @@
 /**
- * global-memory —— OpenCode V2 适配器。
+ * memory —— OpenCode V2 适配器。
  *
  * 9 个工具的逻辑与 schema 在 core/（宿主无关）：core/ops.ts + core/tools.ts + core/layout.ts。
  * 这里只做三件事：
@@ -29,9 +29,9 @@ const RECALL_INTENT = /(你还记得|还记不记得|记不记得|回忆一下|�
 const MEMORY_HINT = "[记忆提示]"
 
 export default Plugin.define({
-  id: "global-memory",
+  id: "memory",
   async setup(ctx) {
-    console.log(`[global-memory] v${PLUGIN_VERSION} loaded`)
+    console.log(`[memory] v${PLUGIN_VERSION} loaded`)
     const options = (ctx.options ?? {}) as PluginOptions
 
     // OpenCode V2 的插件上下文：ctx.location = { directory, workspaceID?, project? }
@@ -63,13 +63,13 @@ export default Plugin.define({
     try {
       await ensureReviewState(globalStore.rootDirectory, new Date())
     } catch (error) {
-      console.error(`[global-memory] 初始化 review-state 失败：${(error as { message?: string })?.message ?? error}`)
+      console.error(`[memory] 初始化 review-state 失败：${(error as { message?: string })?.message ?? error}`)
     }
     if (projectStore) {
       try {
         await registerProject(globalStore.rootDirectory, projectStore.rootDirectory)
       } catch (error) {
-        console.error(`[global-memory] 登记项目记忆目录失败：${(error as { message?: string })?.message ?? error}`)
+        console.error(`[memory] 登记项目记忆目录失败：${(error as { message?: string })?.message ?? error}`)
       }
     }
 
@@ -137,7 +137,7 @@ export default Plugin.define({
         const reminder = await maybeRemindReview(ops.globalStore.rootDirectory, new Date())
         if (reminder) event.system.push({ type: "text", text: reminder })
       } catch (error) {
-        console.error(`[global-memory] 记忆复盘提醒检查失败：${(error as { message?: string })?.message ?? error}`)
+        console.error(`[memory] 记忆复盘提醒检查失败：${(error as { message?: string })?.message ?? error}`)
       }
 
       const fromIndex = await ops.readContextRowsFromIndex()

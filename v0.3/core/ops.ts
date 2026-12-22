@@ -1,7 +1,7 @@
 /**
  * 9 个记忆工具的核心实现（宿主无关）。
  *
- * 从 v0.2 plugin/global-memory/index.ts 的 setup 里原样抽出：
+ * 从 v0.2 入口的 setup 里原样抽出：
  *   - 闭包 helper（pick / collect / find / rootsLine / resolveSupersedeTarget / similarEntries /
  *     readContextRowsFromIndex …）、校验、输出文案、错误文案、阈值全部逐字保留；
  *   - 唯一的改动是把「注册到 OpenCode 的 tool editor」换成「按名字调用的 handler」
@@ -150,7 +150,7 @@ export function createOps(layout: MemoryLayout): MemoryOps {
         if ((error as { code?: string })?.code !== "ENOENT" && !contextIndexWarned) {
           contextIndexWarned = true
           console.error(
-            `[global-memory] context 读取 entries 失败，回退全量读取（${store.label}）：${errorText(error)}`,
+            `[memory] context 读取 entries 失败，回退全量读取（${store.label}）：${errorText(error)}`,
           )
         }
         return undefined
@@ -162,7 +162,7 @@ export function createOps(layout: MemoryLayout): MemoryOps {
         if ((error as { code?: string })?.code !== "ENOENT" && !contextIndexWarned) {
           contextIndexWarned = true
           console.error(
-            `[global-memory] context 读取 INDEX.jsonl 失败，回退全量读取（${store.label}）：${errorText(error)}`,
+            `[memory] context 读取 INDEX.jsonl 失败，回退全量读取（${store.label}）：${errorText(error)}`,
           )
         }
         return undefined
@@ -172,7 +172,7 @@ export function createOps(layout: MemoryLayout): MemoryOps {
         if (!contextIndexWarned) {
           contextIndexWarned = true
           console.error(
-            `[global-memory] context 索引与条目数不一致（${store.label}：索引 ${lines.length} / entries ${mdFileCount}），回退全量读取`,
+            `[memory] context 索引与条目数不一致（${store.label}：索引 ${lines.length} / entries ${mdFileCount}），回退全量读取`,
           )
         }
         return undefined
@@ -208,7 +208,7 @@ export function createOps(layout: MemoryLayout): MemoryOps {
           if (!contextIndexWarned) {
             contextIndexWarned = true
             console.error(
-              `[global-memory] context 索引是旧格式（INDEX.jsonl 缺 pinnedBy 字段），回退全量读取（${store.label}）`,
+              `[memory] context 索引是旧格式（INDEX.jsonl 缺 pinnedBy 字段），回退全量读取（${store.label}）`,
             )
           }
           return undefined
@@ -217,7 +217,7 @@ export function createOps(layout: MemoryLayout): MemoryOps {
         if (!contextIndexWarned) {
           contextIndexWarned = true
           console.error(
-            `[global-memory] context 解析 INDEX.jsonl 失败，回退全量读取（${store.label}）：${errorText(error)}`,
+            `[memory] context 解析 INDEX.jsonl 失败，回退全量读取（${store.label}）：${errorText(error)}`,
           )
         }
         return undefined
@@ -985,7 +985,7 @@ export function createOps(layout: MemoryLayout): MemoryOps {
     } else {
       const leftover = await source.store.historyCount(id).catch((error) => {
         console.error(
-          `[global-memory] 查询残留历史版本失败（${source.store.label} ${id}）：${
+          `[memory] 查询残留历史版本失败（${source.store.label} ${id}）：${
             (error as { message?: string })?.message ?? error
           }`,
         )
@@ -1174,7 +1174,7 @@ export function createOps(layout: MemoryLayout): MemoryOps {
         } catch (error) {
           if ((error as { code?: string })?.code !== "ENOENT") {
             console.error(
-              `[global-memory] audit 读取目录失败（${item.dir}）：${(error as { message?: string })?.message ?? error}`,
+              `[memory] audit 读取目录失败（${item.dir}）：${(error as { message?: string })?.message ?? error}`,
             )
           }
         }
@@ -1188,7 +1188,7 @@ export function createOps(layout: MemoryLayout): MemoryOps {
       } catch (error) {
         if ((error as { code?: string })?.code !== "ENOENT") {
           console.error(
-            `[global-memory] audit 读取 INDEX.md 失败（${store.label}）：${
+            `[memory] audit 读取 INDEX.md 失败（${store.label}）：${
               (error as { message?: string })?.message ?? error
             }`,
           )

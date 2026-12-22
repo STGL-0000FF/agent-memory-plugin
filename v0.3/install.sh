@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs (or updates) / uninstalls the global-memory OpenCode adapter (Linux / macOS).
+# Installs (or updates) / uninstalls the memory OpenCode adapter (Linux / macOS).
 #
 # Usage:
 #   ./install.sh [--config-dir <dir>] [--uninstall] [--purge-data] [--help]
@@ -7,7 +7,7 @@
 # Default config dir: ${XDG_CONFIG_HOME:-$HOME/.config}/opencode
 #
 # Installed:
-#   <config>/plugins/global-memory/
+#   <config>/plugins/memory/
 #     index.ts                     entry (re-exports the OpenCode adapter; auto-discovered by OpenCode)
 #     core/*.ts                    host-agnostic core (layout / ops / api / tools / storage / ...)
 #     adapters/opencode/index.ts   OpenCode V2 adapter (9 tools + 3 session hooks)
@@ -16,13 +16,14 @@
 #   <config>/memory/                          memory store (README.md from memory-template, never overwritten)
 #
 # Install also removes legacy v0.2 root modules (types.ts, text.ts, storage.ts,
-# search.ts, domain.ts, review.ts, source.ts) if they are left at the plugin root.
-# It never touches core/ or adapters/.
+# search.ts, domain.ts, review.ts, source.ts) if they are left at the plugin root,
+# the legacy plugin directory (<config>/plugins/global-memory) and legacy AGENTS.md
+# markers (<!-- global-memory:begin/end -->). It never touches core/ or adapters/.
 #
 # Uninstall (--uninstall) removes:
-#   <config>/plugins/global-memory/ (whole directory)
+#   <config>/plugins/memory/ (whole directory; plus legacy plugins/global-memory if present)
 #   <config>/commands/{remember,recall,memory}.md (only these three)
-#   the <!-- global-memory:begin --> ... <!-- global-memory:end --> section in <config>/AGENTS.md
+#   the <!-- memory:begin --> ... <!-- memory:end --> section in <config>/AGENTS.md
 # Memory data (<config>/memory) is KEPT by default; pass --purge-data to delete it too.
 #
 # The adapter imports the core with relative paths (../../core/*.ts), so the layout above
@@ -38,8 +39,10 @@ PURGE_DATA=0
 TMP_FILE=""
 MERGE_RESULT=""
 
-MARKER_BEGIN='<!-- global-memory:begin -->'
-MARKER_END='<!-- global-memory:end -->'
+MARKER_BEGIN='<!-- memory:begin -->'
+MARKER_END='<!-- memory:end -->'
+LEGACY_MARKER_BEGIN='<!-- global-memory:begin -->'
+LEGACY_MARKER_END='<!-- global-memory:end -->'
 LEGACY_ROOT_MODULES="types.ts text.ts storage.ts search.ts domain.ts review.ts source.ts"
 
 usage() {
@@ -52,9 +55,9 @@ Options:
   --purge-data         with --uninstall: also delete the memory store directory
   --help               show this help
 
-Installs / updates the global-memory OpenCode adapter:
-  <config>/plugins/global-memory/{index.ts,core/,adapters/opencode/}
-  <config>/AGENTS.md (policy section merged between global-memory:begin/end markers)
+Installs / updates the memory OpenCode adapter:
+  <config>/plugins/memory/{index.ts,core/,adapters/opencode/}
+  <config>/AGENTS.md (policy section merged between memory:begin/end markers)
   <config>/commands/{remember,recall,memory}.md
   <config>/memory/ (initialized from memory-template/README.md; existing data kept)
 
@@ -70,13 +73,15 @@ cleanup() {
 trap cleanup EXIT
 
 make_tmp() {
-  TMP_FILE="$(mktemp "${TMPDIR:-/tmp}/global-memory.XXXXXX")"
+  TMP_FILE="$(mktemp "${TMPDIR:-/tmp}/memory.XXXXXX")"
 }
 
 # 0 = file has a line equal to the begin marker (ignoring CR), 1 = not found
+# Usage: has_begin_marker <file> [begin_marker]
 has_begin_marker() {
   local target="$1"
-  awk -v begin="$MARKER_BEGIN" '
+  local begin="${2:-$MARKER_BEGIN}"
+  awk -v begin="$begin" '
     {
       s = $0
       sub(/\r$/, "", s)
@@ -142,10 +147,13 @@ merge_agents_md() {
 
 # Remove the marker section (markers included) from target AGENTS.md; keep the rest.
 # Trailing blank lines left behind by the removed section are trimmed.
+# Usage: remove_agents_section <file> [begin_marker] [end_marker]
 remove_agents_section() {
   local target="$1"
+  local begin="${2:-$MARKER_BEGIN}"
+  local end="${3:-$MARKER_END}"
   make_tmp
-  awk -v begin="$MARKER_BEGIN" -v end="$MARKER_END" '
+  awk -v begin="$begin" -v end="$end" '
     {
       s = $0
       sub(/\r$/, "", s)
@@ -225,7 +233,8 @@ if [ -z "$CONFIG_DIR" ] || [ "$CONFIG_DIR" = "/" ]; then
   exit 2
 fi
 
-PLUGIN_DIR="$CONFIG_DIR/plugins/global-memory"
+PLUGIN_DIR="$CONFIG_DIR/plugins/memory"
+LEGACY_PLUGIN_DIR="$CONFIG_DIR/plugins/global-memory"
 CORE_DIR="$PLUGIN_DIR/core"
 ADAPTER_DIR="$PLUGIN_DIR/adapters/opencode"
 COMMANDS_DIR="$CONFIG_DIR/commands"
@@ -236,14 +245,18 @@ MEMORY_DIR="$CONFIG_DIR/memory"
 
 uninstall_all() {
   echo "config dir: $CONFIG_DIR"
-  echo "Uninstalling global-memory ..."
+  echo "Uninstalling memory ..."
 
-  # 1. plugin directory
+  # 1. plugin directory (current + legacy location)
   if [ -d "$PLUGIN_DIR" ]; then
     rm -rf "$PLUGIN_DIR"
     echo "  [ok] removed plugin  -> $PLUGIN_DIR"
   else
     echo "  [skip] plugin not found: $PLUGIN_DIR"
+  fi
+  if [ -d "$LEGACY_PLUGIN_DIR" ]; then
+    rm -rf "$LEGACY_PLUGIN_DIR"
+    echo "  [ok] removed legacy plugin -> $LEGACY_PLUGIN_DIR"
   fi
   # remove the plugins directory if it is now empty (only if empty - user files are never touched)
   PLUGINS_DIR="$CONFIG_DIR/plugins"
@@ -263,26 +276,34 @@ uninstall_all() {
   if [ -n "$removed_commands" ]; then
     echo "  [ok] removed commands:$removed_commands"
   else
-    echo "  [skip] no global-memory commands found in $COMMANDS_DIR"
+    echo "  [skip] no memory commands found in $COMMANDS_DIR"
   fi
   if [ -d "$COMMANDS_DIR" ] && [ -z "$(ls -A "$COMMANDS_DIR" 2>/dev/null)" ]; then
     rmdir "$COMMANDS_DIR"
     echo "  [ok] removed empty dir -> $COMMANDS_DIR"
   fi
 
-  # 3. AGENTS.md marker section (markers included; other content kept)
+  # 3. AGENTS.md marker section (current + legacy markers; other content kept)
   if [ -f "$AGENTS_PATH" ]; then
-    if has_begin_marker "$AGENTS_PATH"; then
-      remove_agents_section "$AGENTS_PATH"
+    changed=0
+    if has_begin_marker "$AGENTS_PATH" "$MARKER_BEGIN"; then
+      remove_agents_section "$AGENTS_PATH" "$MARKER_BEGIN" "$MARKER_END"
+      changed=1
+    fi
+    if has_begin_marker "$AGENTS_PATH" "$LEGACY_MARKER_BEGIN"; then
+      remove_agents_section "$AGENTS_PATH" "$LEGACY_MARKER_BEGIN" "$LEGACY_MARKER_END"
+      changed=1
+    fi
+    if [ "$changed" -eq 1 ]; then
       if [ -s "$AGENTS_PATH" ]; then
-        echo "  [ok] removed global-memory section from AGENTS.md"
+        echo "  [ok] removed memory section from AGENTS.md"
       else
         # the file only held our section - delete it to leave no residue
         rm -f "$AGENTS_PATH"
-        echo "  [ok] removed global-memory section from AGENTS.md (empty file deleted)"
+        echo "  [ok] removed memory section from AGENTS.md (empty file deleted)"
       fi
     else
-      echo "  [skip] no global-memory section markers in AGENTS.md"
+      echo "  [skip] no memory section markers in AGENTS.md"
     fi
   else
     echo "  [skip] AGENTS.md not found: $AGENTS_PATH"
@@ -320,6 +341,12 @@ install_all() {
   printf '%s\n' 'export { default } from "./adapters/opencode/index.ts"' > "$PLUGIN_DIR/index.ts"
   echo "  [ok] plugin  -> $PLUGIN_DIR (core + adapters/opencode + index.ts)"
 
+  # 1a. remove the legacy plugin directory (plugins/global-memory) if present
+  if [ -d "$LEGACY_PLUGIN_DIR" ]; then
+    rm -rf "$LEGACY_PLUGIN_DIR"
+    echo "  [ok] removed legacy plugin -> $LEGACY_PLUGIN_DIR"
+  fi
+
   # 1b. remove legacy v0.2 root modules left at the plugin root
   #     (only these exact file names; core/ and adapters/ are untouched)
   removed_legacy=""
@@ -336,6 +363,14 @@ install_all() {
   fi
 
   # 2. global AGENTS.md (merge by markers, keep unrelated user content)
+  #    first migrate away the legacy global-memory marker section if present
+  if [ -f "$AGENTS_PATH" ] && has_begin_marker "$AGENTS_PATH" "$LEGACY_MARKER_BEGIN"; then
+    remove_agents_section "$AGENTS_PATH" "$LEGACY_MARKER_BEGIN" "$LEGACY_MARKER_END"
+    echo "  [ok] removed legacy AGENTS.md section (migrated)"
+    if [ -f "$AGENTS_PATH" ] && [ ! -s "$AGENTS_PATH" ]; then
+      rm -f "$AGENTS_PATH"
+    fi
+  fi
   merge_agents_md "$SCRIPT_DIR/instructions/AGENTS.md" "$AGENTS_PATH"
   case "$MERGE_RESULT" in
     created) echo "  [ok] AGENTS.md created" ;;

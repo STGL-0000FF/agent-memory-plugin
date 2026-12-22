@@ -21,8 +21,13 @@ import { isDirectRun, startServer } from "./adapters/mcp/server.js";
 import { PLUGIN_VERSION } from "./core/types.js";
 export const CLI_NAME = "agent-memory-plugin";
 export const CLI_VERSION = PLUGIN_VERSION;
-export const MARKER_BEGIN = "<!-- global-memory:begin -->";
-export const MARKER_END = "<!-- global-memory:end -->";
+export const MARKER_BEGIN = "<!-- memory:begin -->";
+export const MARKER_END = "<!-- memory:end -->";
+/** 旧命名（v0.2 / v0.3 早期）的插件目录名与 AGENTS.md 标记：安装/卸载时顺带清掉，升级不留残余 */
+export const PLUGIN_DIR_NAME = "memory";
+export const LEGACY_PLUGIN_DIR_NAME = "global-memory";
+export const LEGACY_MARKER_BEGIN = "<!-- global-memory:begin -->";
+export const LEGACY_MARKER_END = "<!-- global-memory:end -->";
 /** 安装时会从插件根目录清理的旧 v0.2 模块（仅这 7 个文件名） */
 export const LEGACY_ROOT_MODULES = [
     "types.ts",
@@ -110,21 +115,28 @@ export function mergeAgentsPolicy(current, policy) {
     const prefix = trimmed.length > 0 ? trimmed + eol + eol : "";
     return { content: prefix + body + eol, action: "appended" };
 }
-/**
- * 从 AGENTS.md 删除 begin..end 标记段（含标记），保留其余内容；
- * 删除后尾部空白被裁掉（若整份只剩空白则写成空文件），与 install.ps1 / install.sh 一致。
- */
-export function removeAgentsPolicy(current) {
-    const start = current.indexOf(MARKER_BEGIN);
+function removeMarkerSection(current, beginMarker, endMarker) {
+    const start = current.indexOf(beginMarker);
     if (start < 0)
         return { content: current, removed: false };
-    const endMarkerAt = current.indexOf(MARKER_END, start);
-    const end = endMarkerAt >= 0 ? endMarkerAt + MARKER_END.length : current.length;
+    const endMarkerAt = current.indexOf(endMarker, start);
+    const end = endMarkerAt >= 0 ? endMarkerAt + endMarker.length : current.length;
     const remaining = current.slice(0, start) + current.slice(end);
     if (remaining.trim().length === 0)
         return { content: "", removed: true };
     const eol = detectEol(remaining);
     return { content: remaining.trimEnd() + eol, removed: true };
+}
+/**
+ * 从 AGENTS.md 删除 begin..end 标记段（含标记），保留其余内容；
+ * 删除后尾部空白被裁掉（若整份只剩空白则写成空文件），与 install.ps1 / install.sh 一致。
+ */
+export function removeAgentsPolicy(current) {
+    return removeMarkerSection(current, MARKER_BEGIN, MARKER_END);
+}
+/** 删除旧命名（`<!-- global-memory:… -->`）的标记段：升级时迁移用，没有则原样返回 */
+export function removeLegacyAgentsPolicy(current) {
+    return removeMarkerSection(current, LEGACY_MARKER_BEGIN, LEGACY_MARKER_END);
 }
 /** 定位包内 v0.3 资源目录（dist/cli.js → ../v0.3；v0.3/cli.ts → 自身目录） */
 export function resolveSourceDir(moduleUrl = import.meta.url) {
@@ -153,7 +165,7 @@ export function installOpenCode(options = {}) {
             throw new Error(`Missing package resource: ${required}`);
     }
     log(`config dir: ${configDir}`);
-    const pluginDir = join(configDir, "plugins", "global-memory");
+    const pluginDir = join(configDir, "plugins", PLUGIN_DIR_NAME);
     const coreTarget = join(pluginDir, "core");
     const adapterTarget = join(pluginDir, "adapters", "opencode");
     const commandsDir = join(configDir, "commands");
@@ -175,6 +187,14 @@ export function installOpenCode(options = {}) {
     copyFileSync(adapterSource, join(adapterTarget, "index.ts"));
     writeFileSync(join(pluginDir, "index.ts"), 'export { default } from "./adapters/opencode/index.ts"\n', "utf8");
     log(`  [ok] plugin  -> ${pluginDir} (core + adapters/opencode + index.ts)`);
+    // 1a. remove the legacy plugin directory (<config>/plugins/global-memory) if present
+    const legacyPluginDir = join(configDir, "plugins", LEGACY_PLUGIN_DIR_NAME);
+    let legacyPluginRemoved = false;
+    if (existsSync(legacyPluginDir)) {
+        rmSync(legacyPluginDir, { recursive: true, force: true });
+        legacyPluginRemoved = true;
+        log(`  [ok] removed legacy plugin -> ${legacyPluginDir}`);
+    }
     // 1b. remove legacy v0.2 root modules left at the plugin root
     const removedLegacy = [];
     for (const name of LEGACY_ROOT_MODULES) {
@@ -193,9 +213,19 @@ export function installOpenCode(options = {}) {
     // 2. global AGENTS.md (merge by markers, keep unrelated user content)
     mkdirSync(configDir, { recursive: true });
     const policy = readFileSync(policySource, "utf8").trimEnd();
-    const currentAgents = existsSync(agentsPath) ? readFileSync(agentsPath, "utf8") : undefined;
+    let currentAgents = existsSync(agentsPath) ? readFileSync(agentsPath, "utf8") : undefined;
+    let legacyAgentsMigrated = false;
+    if (currentAgents !== undefined) {
+        const stripped = removeLegacyAgentsPolicy(currentAgents);
+        if (stripped.removed) {
+            currentAgents = stripped.content;
+            legacyAgentsMigrated = true;
+        }
+    }
     const merged = mergeAgentsPolicy(currentAgents, policy);
     writeFileSync(agentsPath, merged.content, "utf8");
+    if (legacyAgentsMigrated)
+        log("  [ok] removed legacy AGENTS.md section (migrated)");
     if (merged.action === "created")
         log("  [ok] AGENTS.md created");
     else if (merged.action === "updated")
@@ -242,6 +272,8 @@ export function installOpenCode(options = {}) {
         agentsAction: merged.action,
         copiedCore,
         removedLegacy,
+        legacyPluginRemoved,
+        legacyAgentsMigrated,
         copiedCommands,
         memoryReadmeCreated,
     };
@@ -250,13 +282,14 @@ export function uninstallOpenCode(options = {}) {
     const log = options.log ?? ((line) => console.log(line));
     const configDir = resolveConfigDir(options);
     const purgeData = options.purgeData === true;
-    const pluginDir = join(configDir, "plugins", "global-memory");
+    const pluginDir = join(configDir, "plugins", PLUGIN_DIR_NAME);
+    const legacyPluginDir = join(configDir, "plugins", LEGACY_PLUGIN_DIR_NAME);
     const commandsDir = join(configDir, "commands");
     const agentsPath = join(configDir, "AGENTS.md");
     const memoryRoot = join(configDir, "memory");
     log(`config dir: ${configDir}`);
-    log("Uninstalling global-memory ...");
-    // 1. plugin directory
+    log("Uninstalling memory ...");
+    // 1. plugin directory (current + legacy location)
     let pluginRemoved = false;
     if (existsSync(pluginDir)) {
         rmSync(pluginDir, { recursive: true, force: true });
@@ -265,6 +298,12 @@ export function uninstallOpenCode(options = {}) {
     }
     else {
         log(`  [skip] plugin not found: ${pluginDir}`);
+    }
+    let legacyPluginRemoved = false;
+    if (existsSync(legacyPluginDir)) {
+        rmSync(legacyPluginDir, { recursive: true, force: true });
+        legacyPluginRemoved = true;
+        log(`  [ok] removed legacy plugin -> ${legacyPluginDir}`);
     }
     // 1b. remove empty directories left behind (only if empty — user files are never touched)
     const pluginsDir = join(configDir, "plugins");
@@ -285,31 +324,41 @@ export function uninstallOpenCode(options = {}) {
         log(`  [ok] removed commands: ${removedCommands.join(", ")}`);
     }
     else {
-        log(`  [skip] no global-memory commands found in ${commandsDir}`);
+        log(`  [skip] no memory commands found in ${commandsDir}`);
     }
     if (existsSync(commandsDir) && readdirSync(commandsDir).length === 0) {
         rmSync(commandsDir, { recursive: true, force: true });
         log(`  [ok] removed empty dir -> ${commandsDir}`);
     }
-    // 3. AGENTS.md marker section (markers included; other content kept)
+    // 3. AGENTS.md marker section (current + legacy markers; other content kept)
     let agentsSectionRemoved = false;
     if (existsSync(agentsPath)) {
         const current = readFileSync(agentsPath, "utf8");
-        const removed = removeAgentsPolicy(current);
-        if (removed.removed) {
-            if (removed.content.trim().length === 0) {
+        let content = current;
+        let removedAny = false;
+        const strip = (fn) => {
+            const result = fn(content);
+            if (result.removed) {
+                content = result.content;
+                removedAny = true;
+            }
+        };
+        strip(removeAgentsPolicy);
+        strip(removeLegacyAgentsPolicy);
+        if (removedAny) {
+            if (content.trim().length === 0) {
                 // the file only held our section → delete the file itself to leave no residue
                 rmSync(agentsPath, { force: true });
-                log("  [ok] removed global-memory section from AGENTS.md (empty file deleted)");
+                log("  [ok] removed memory section from AGENTS.md (empty file deleted)");
             }
             else {
-                writeFileSync(agentsPath, removed.content, "utf8");
-                log("  [ok] removed global-memory section from AGENTS.md");
+                writeFileSync(agentsPath, content, "utf8");
+                log("  [ok] removed memory section from AGENTS.md");
             }
             agentsSectionRemoved = true;
         }
         else {
-            log("  [skip] no global-memory section markers in AGENTS.md");
+            log("  [skip] no memory section markers in AGENTS.md");
         }
     }
     else {
@@ -339,6 +388,7 @@ export function uninstallOpenCode(options = {}) {
     return {
         configDir,
         pluginRemoved,
+        legacyPluginRemoved,
         removedCommands,
         agentsSectionRemoved,
         memoryPurged,

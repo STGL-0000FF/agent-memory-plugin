@@ -1,4 +1,4 @@
-# global-memory plugin - regression tests
+# memory plugin - regression tests
 # Usage: powershell -ExecutionPolicy Bypass -File .\test.ps1
 # Runs the Node built-in test suite (zero third-party deps, fixture temp-dir only).
 $ErrorActionPreference = "Stop"
