@@ -26,8 +26,9 @@
  * 失败只 console.error，不影响工具调用。这样纯 MCP 用户也会生成 review-state.json 并登记 projects.json。
  */
 
-import { statSync } from "node:fs"
+import { realpathSync, statSync } from "node:fs"
 import { mkdir } from "node:fs/promises"
+import { resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { createMemory } from "../../core/api.ts"
 import type { MemoryApi } from "../../core/api.ts"
@@ -480,9 +481,40 @@ export async function handleLine(api: MemoryApi, line: string): Promise<JsonObje
   return handleRawLine(api, line)
 }
 
-/** 启动 stdio 循环：逐行顺序处理；stdin 结束（EOF）后把队列跑完即退出。 */
-export function startServer(): void {
-  const session = createSession()
+/**
+ * 判断当前模块是否被直接作为脚本执行（而不是被 import）。
+ * 跨 Node 版本可靠：比较 realpath(process.argv[1]) 与 realpath(import.meta.url)，
+ * 处理 npm bin 的符号链接与 Windows .cmd shim（真正的 argv[1] 是解析后的 JS 文件）。
+ */
+export function isDirectRun(
+  moduleUrl: string = import.meta.url,
+  argv1: string | undefined = process.argv[1],
+): boolean {
+  if (!argv1) return false
+  try {
+    return realpathSync(argv1) === realpathSync(fileURLToPath(moduleUrl))
+  } catch {
+    try {
+      return resolve(argv1) === resolve(fileURLToPath(moduleUrl))
+    } catch {
+      return false
+    }
+  }
+}
+
+let serverStarted = false
+
+/**
+ * 启动 stdio 循环：逐行顺序处理；stdin 结束（EOF）后把队列跑完即退出。
+ * 同一进程内重复调用是幂等的（只启动一次）。
+ */
+export function startServer(options: SessionOptions = {}): void {
+  if (serverStarted) {
+    console.error("[agent-memory-mcp] server already started; ignoring duplicate startServer() call")
+    return
+  }
+  serverStarted = true
+  const session = createSession(options)
 
   if (session.cli.help) {
     console.error(CLI_USAGE)
@@ -557,5 +589,4 @@ export function startServer(): void {
 }
 
 // 仅作为脚本入口运行时启动（被 import 时不产生副作用）
-const isMain = (import.meta as unknown as { main?: boolean }).main !== false
-if (isMain) startServer()
+if (isDirectRun()) startServer()

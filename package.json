@@ -1,0 +1,61 @@
+{
+  "name": "agent-memory-plugin",
+  "version": "0.3.0",
+  "description": "Host-agnostic long-term memory plugin for coding agents: OpenCode adapter (9 tools + hooks) and a zero-dependency stdio MCP server. Plain Markdown on disk, local-first.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "bin": {
+    "agent-memory-plugin": "dist/cli.js"
+  },
+  "exports": {
+    ".": "./dist/adapters/mcp/server.js",
+    "./server": "./dist/adapters/mcp/server.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "v0.3/core",
+    "v0.3/adapters/opencode",
+    "v0.3/instructions",
+    "v0.3/commands",
+    "v0.3/memory-template",
+    "v0.3/install.ps1",
+    "v0.3/install.sh",
+    "v0.3/test.ps1",
+    "README.md",
+    "README.zh-CN.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
+    "test": "node --test v0.3/tests"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/STGL-0000FF/agent-memory-plugin.git"
+  },
+  "homepage": "https://github.com/STGL-0000FF/agent-memory-plugin#readme",
+  "bugs": {
+    "url": "https://github.com/STGL-0000FF/agent-memory-plugin/issues"
+  },
+  "keywords": [
+    "agent",
+    "memory",
+    "mcp",
+    "model-context-protocol",
+    "opencode",
+    "llm",
+    "long-term-memory",
+    "ai-coding"
+  ],
+  "author": "STGL-0000FF",
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^5.9.3"
+  }
+}
