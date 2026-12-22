@@ -75,7 +75,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
         pinned: {
           type: "boolean",
           description:
-            "true=设为热层：该条标题会常驻在每次请求里（正文仍需 memory_read）。只给少数几条「每次都必须看到」的用，" +
+            "true=设为热层：该条标题会注入上下文（OpenCode 每次请求；MCP 宿主在会话开始时经 instructions 注入；正文仍需 memory_read）。只给少数几条「每次都必须看到」的用，" +
             "全局层一般 2-4 条（用户偏好、环境铁律）就够；传 false 取消。省略则保持不变。",
         },
         domain: {

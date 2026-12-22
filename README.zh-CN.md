@@ -16,13 +16,13 @@
 | 能力 | OpenCode 适配 | MCP 适配 |
 |---|---|---|
 | 9 个记忆工具（`memory_*`） | ✅ | ✅ |
-| 热层标题自动注入（`pinned`） | ✅ 自动（context 钩子） | ❌ 不会自动注入 |
+| 热层标题自动注入（`pinned`） | ✅ 自动（context 钩子，每次请求） | ✅ 会话开始时经 MCP `instructions` 注入（非逐请求刷新） |
 | 到期复盘提醒 | ✅ 自动（context 钩子） | ❌ 需要自己调 `memory_review` |
 | 「记住 / remember」提示钩子 | ✅ | ❌ |
 | 压缩前提醒 | ✅ | ❌ |
 | 项目目录识别 | OpenCode 会话所在目录 | MCP roots → cwd（或 `--project` / `AGENT_MEMORY_PROJECT_DIR`） |
 
-两边的 core 完全一样，只有自动钩子（需要宿主提供钩子 API）是 OpenCode 专属。MCP 宿主上模型仍然有全部 9 个工具和策略文本。
+两边的 core 完全一样，逐请求的自动钩子（需要宿主提供钩子 API）是 OpenCode 专属。MCP 宿主上模型仍然有全部 9 个工具、策略文本，以及会话开始时经 MCP `instructions` 带来的热层快照。
 
 ## 版本
 
@@ -30,7 +30,7 @@
 |---|---|---|---|
 | `v0.1` | 2026-10 | 单文件（约 1,750 行） | 初始版本——已归档 |
 | `v0.2` | 2026-12 | 8 个模块 + 68 个测试 | 仅 OpenCode：模块化、域护栏、摘要层、`memory_review`、证据链、热层预算 |
-| **`v0.3`** | 2026-12 | **`core/` + `adapters/opencode` + `adapters/mcp` + CLI + `dist/` + 95 个测试** | **当前版本**：宿主无关核心、MCP 适配、OpenCode 适配（行为不变）、自动路径识别、安装/卸载 CLI 与脚本、预构建 JS（Node ≥18 可直接跑） |
+| **`v0.3`** | 2026-12 | **`core/` + `adapters/opencode` + `adapters/mcp` + CLI + `dist/` + 97 个测试** | **当前版本**：宿主无关核心、MCP 适配、OpenCode 适配（行为不变）、自动路径识别、安装/卸载 CLI 与脚本、预构建 JS（Node ≥18 可直接跑） |
 
 细节见 [CHANGELOG.md](./CHANGELOG.md)。
 
@@ -66,7 +66,7 @@ agent-memory-plugin/
     ├── instructions/     记忆策略文本（拷进 AGENTS.md / CLAUDE.md；中文）
     ├── commands/         OpenCode 斜杠命令（/remember /recall /memory）
     ├── memory-template/  新建 memory 根时放的 README
-    ├── tests/            95 个测试（node:test，临时目录 fixture）
+    ├── tests/            97 个测试（node:test，临时目录 fixture）
     ├── install.ps1       OpenCode 安装/卸载脚本（Windows，脚本形式）
     ├── install.sh        OpenCode 安装/卸载脚本（Linux / macOS，脚本形式）
     └── test.ps1          一键测试
@@ -217,7 +217,7 @@ Codex（`~/.codex/config.toml`）：在 `[mcp_servers.agent-memory]` 表下加�
 **卸载：** 从宿主的 MCP 配置里删掉 `agent-memory` 那一项、从 `CLAUDE.md` / `AGENTS.md` 里删掉策略文本即可。记忆数据在全局根（默认 `~/.agent-memory` 或兼容的 `~/.config/opencode/memory`）和 `<项目>/.agent-memory`（或 `.opencode/memory`），要清就自己删。
 
 **MCP 宿主注意：**
-- 没有 OpenCode 的钩子：pinned 标题不会自动注入、到期提醒不会触发。请显式调用 `memory_map` / `memory_search`，并自己定期跑 `memory_review`。
+- 没有 OpenCode 的逐请求钩子：pinned 标题只在**会话开始时**经 MCP `instructions` 注入一次（全局层 + 显式可知的项目目录——`--project` / `AGENT_MEMORY_PROJECT_DIR` / cwd；MCP roots 在 `initialize` 之后才拿到；中途 pin/unpin 下次连接才刷新），到期提醒不会触发。请显式调用 `memory_map` / `memory_search`，并自己定期跑 `memory_review`。
 - Claude Code 会给 MCP 工具加前缀（如 `mcp__agent-memory__memory_save`）；策略里写的是 `memory_save`，模型会按实际工具名对上。
 - 策略文本与工具描述目前以中文为主（仓库 README 中英双语；欢迎 PR 英文策略）。
 
@@ -308,7 +308,7 @@ OpenCode 插件选项（在 `opencode.json` 里用对象形式传）：
 ```bash
 npm install              # 开发依赖（TypeScript、@types/node）—— 仅构建用
 npm run build            # 编译 v0.3/core + adapters/mcp + cli → dist/
-npm test                 # 95 个用例（node --test "v0.3/tests/*.test.ts"）；临时目录 fixture，不碰真实记忆
+npm test                 # 97 个用例（node --test "v0.3/tests/*.test.ts"）；临时目录 fixture，不碰真实记忆
 ```
 
 本包**运行时零依赖**（运行时不需要安装任何东西）。Windows 也可以用 `powershell -ExecutionPolicy Bypass -File .\v0.3\test.ps1`（或 `pwsh -File .\v0.3\test.ps1`）。

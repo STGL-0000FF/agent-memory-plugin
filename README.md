@@ -16,13 +16,13 @@ A **host-agnostic long-term memory plugin for coding agents**: global memory (sh
 | Capability | OpenCode adapter | MCP adapter |
 |---|---|---|
 | 9 memory tools (`memory_*`) | ✅ | ✅ |
-| Hot-layer title injection (`pinned`) | ✅ automatic (context hook) | ❌ titles are not auto-injected |
+| Hot-layer title injection (`pinned`) | ✅ automatic (context hook, every request) | ✅ at session start via MCP `instructions` (not refreshed per request) |
 | Due-review reminder | ✅ automatic (context hook) | ❌ call `memory_review` yourself |
 | Prompt hook for "记住 / remember" | ✅ | ❌ |
 | Compaction reminder | ✅ | ❌ |
 | Project directory detection | OpenCode session location | MCP roots → cwd (or `--project` / `AGENT_MEMORY_PROJECT_DIR`) |
 
-The core is identical in both; only the automatic hooks are OpenCode-specific (they need a host hook API). On MCP hosts, the model still has all 9 tools and the memory policy text.
+The core is identical in both; the per-request hooks are OpenCode-specific (they need a host hook API). On MCP hosts, the model still has all 9 tools, the memory policy text, and a session-start hot-layer snapshot delivered through the MCP `instructions` field.
 
 ## Versions
 
@@ -30,7 +30,7 @@ The core is identical in both; only the automatic hooks are OpenCode-specific (t
 |---|---|---|---|
 | `v0.1` | 2026-10 | single file (~1,750 lines) | initial version — archived |
 | `v0.2` | 2026-12 | 8 modules + 68 tests | OpenCode-only: modularization, domain guardrails, summaries, `memory_review`, evidence chain, hot-layer budget |
-| **`v0.3`** | 2026-12 | **`core/` + `adapters/opencode` + `adapters/mcp` + CLI + `dist/` + 95 tests** | **current**: host-agnostic core, MCP adapter, OpenCode adapter (same behavior), auto path detection, install/uninstall CLI & scripts, prebuilt JS (Node ≥18) |
+| **`v0.3`** | 2026-12 | **`core/` + `adapters/opencode` + `adapters/mcp` + CLI + `dist/` + 97 tests** | **current**: host-agnostic core, MCP adapter, OpenCode adapter (same behavior), auto path detection, install/uninstall CLI & scripts, prebuilt JS (Node ≥18) |
 
 See [CHANGELOG.md](./CHANGELOG.md) for details.
 
@@ -66,7 +66,7 @@ agent-memory-plugin/
     ├── instructions/      memory policy text (paste into AGENTS.md / CLAUDE.md; Chinese)
     ├── commands/          OpenCode slash commands (/remember /recall /memory)
     ├── memory-template/   README placed in a new memory root
-    ├── tests/             95 tests (node:test, temp-dir fixtures)
+    ├── tests/             97 tests (node:test, temp-dir fixtures)
     ├── install.ps1        OpenCode installer / uninstaller for Windows (script form)
     ├── install.sh         OpenCode installer / uninstaller for Linux & macOS (script form)
     └── test.ps1           test runner
@@ -217,7 +217,7 @@ Codex (`~/.codex/config.toml`): add `env = { AGENT_MEMORY_HOME = "C:/path/to/my-
 **Uninstall:** remove the `agent-memory` entry from your MCP config and the policy text from `CLAUDE.md` / `AGENTS.md`. Memory data lives in the global root above (default `~/.agent-memory` or legacy `~/.config/opencode/memory`) and `<project>/.agent-memory` (or `.opencode/memory`) — delete them yourself if you want it gone.
 
 **Notes for MCP hosts:**
-- OpenCode hooks don't exist here: pinned titles are not auto-injected and the due-review reminder won't fire. Call `memory_map` / `memory_search` explicitly, and run `memory_review` yourself periodically.
+- OpenCode's per-request hooks don't exist here: pinned titles are injected **once at session start** through MCP `instructions` (global layer + an explicitly known project dir — `--project` / `AGENT_MEMORY_PROJECT_DIR` / cwd; MCP roots arrive after `initialize`; pins changed mid-session apply on the next connection), and the due-review reminder won't fire. Call `memory_map` / `memory_search` explicitly, and run `memory_review` yourself periodically.
 - Claude Code prefixes MCP tool names (`mcp__agent-memory__memory_save` etc.); the policy refers to them as `memory_save` — the model adapts to the actual tool names.
 - Policy text and tool descriptions are Chinese-first for now (the repo README is bilingual; an English policy is welcome as a PR).
 
@@ -308,7 +308,7 @@ OpenCode plugin options (object form in `opencode.json`):
 ```bash
 npm install              # dev dependencies (TypeScript, @types/node) — build only
 npm run build            # compile v0.3/core + adapters/mcp + cli → dist/
-npm test                 # 95 tests (node --test "v0.3/tests/*.test.ts"), temp-dir fixtures, no real data touched
+npm test                 # 97 tests (node --test "v0.3/tests/*.test.ts"), temp-dir fixtures, no real data touched
 ```
 
 The package has **zero runtime dependencies** (nothing is installed at runtime). Windows: `powershell -ExecutionPolicy Bypass -File .\v0.3\test.ps1` (or `pwsh -File .\v0.3\test.ps1`).

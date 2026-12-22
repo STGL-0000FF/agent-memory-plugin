@@ -549,7 +549,9 @@ export function createOps(layout: MemoryLayout): MemoryOps {
     ]
     if (sourceNote) lines.push(sourceNote)
     if (domainNote) lines.push(domainNote)
-    if (created.entry.pinned) lines.push("已设为热层：这条的标题会常驻在你每次请求里。")
+    if (created.entry.pinned) {
+      lines.push("已设为热层：这条的标题会注入上下文（OpenCode 每次请求；MCP 宿主在会话开始时经 instructions 注入；正文仍用 memory_read 读）。")
+    }
     if (supersededNote) lines.push(supersededNote.trim())
     if (similar.length > 0) {
       lines.push(

@@ -9,7 +9,7 @@
   - `core/`：宿主无关核心 —— `types / text / storage / search / domain / review / source`（与 v0.2 逐字节相同）+ `ops.ts`（9 个工具逻辑从 `index.ts` 抽出）+ `api.ts`（`createMemory(layout)` 统一 API）+ `tools.ts`（共享工具 schema/描述）+ `layout.ts`（路径解析）。
   - `adapters/opencode/`：OpenCode V2 插件壳（9 个工具 + 3 个钩子），行为与 v0.2 完全一致（逐调用差分 106 项检查 0 差异）。
   - `adapters/mcp/`：零依赖 stdio MCP server（JSON-RPC：initialize / tools/list / tools/call / ping；9 个 `memory_*` 工具；带 instructions 策略）→ Claude Code / Codex / Cursor 等任何支持 MCP 的宿主可直接接。
-  - `install.ps1`：OpenCode 安装适配新布局（`core\` + `adapters\opencode\` + 生成的入口 `index.ts`）；`install.sh`（Linux/macOS 对等）；`test.ps1` / `tests/` **95 个测试**（原 68 迁移 + api 3 + layout 3 + mcp 5 + cli 13 + 卸载清理 1 + 旧命名迁移 2）。
+  - `install.ps1`：OpenCode 安装适配新布局（`core\` + `adapters\opencode\` + 生成的入口 `index.ts`）；`install.sh`（Linux/macOS 对等）；`test.ps1` / `tests/` **97 个测试**（原 68 迁移 + api 3 + layout 3 + mcp 7 + cli 13 + 卸载清理 1 + 旧命名迁移 2）。
 - **路径解析**（`core/layout.ts`）：
   - 全局：显式 option > `AGENT_MEMORY_HOME` > 旧 `OPENCODE_GLOBAL_MEMORY_DIR` > `~/.config/opencode/memory`（存在则沿用）> `~/.agent-memory`。
   - 项目：显式 > `AGENT_MEMORY_PROJECT_DIR` / cwd；`<项目>/.opencode/memory` 存在则沿用，否则 `<项目>/.agent-memory`。
@@ -34,12 +34,17 @@
 - **卸载清理**（CLI / `install.ps1` / `install.sh` 一致）：删完 `AGENTS.md` 标记段后若文件为空，连文件一起删；`commands/`、`plugins/` 目录变空时删掉空目录；非空目录与用户文件不动。`--purge-data` 仍只删 `<config>/memory`（`AGENT_MEMORY_HOME`、项目层记忆不碰）。
 - **修 `mergeAgentsPolicy` 的 CRLF 膨胀**：策略源是 CRLF（Windows 检出）时，先归一成 `\n` 再按目标文件 EOL 输出，重复安装不再出现 `\r\r\n`。
 - **CI**：新增 `.github/workflows/test.yml`（Ubuntu / Windows × Node 22 / 24：`npm ci` → `npm run build` → `node --test "v0.3/tests/*.test.ts"`）；README 加 tests / Node / license badges；仓库 topics 与简介补充 MCP 说明。测试脚本同步改为 glob（Node 22 的 `node --test <目录>` 不认目录，需用通配）。
-- **测试**：95 个（新增 1 个卸载清理用例 + 2 个旧命名迁移用例）。
+- **测试**：97 个（新增 1 个卸载清理用例 + 2 个旧命名迁移用例 + 2 个 MCP 热层 instructions 用例）。
 - **README 补全**（双语同步）：MCP 的 `env` 显式配置示例（`.mcp.json` / Codex TOML）、从 v0.2 升级说明（沿用旧数据、自动清旧模块）、卸载后重启提示、`npm test` 用法、新增「排错 / Troubleshooting」小节（Node 过旧的 `.ts` 报错、MCP 宿主看不到工具、OpenCode 看不到工具、项目目录识别）。
 
 ### 统一命名为 memory（2026-12-22 补）
 - 插件目录 / 插件 id / 日志前缀 / AGENTS.md 标记统一改为 `memory`：`plugins/memory`、`id: "memory"`、`[memory]`、`<!-- memory:begin/end -->`；README 与示例同步（不再用 `global-memory` 作为产品/标识名；「全局记忆 / 项目记忆」仍作为两级功能描述）。
 - 兼容旧命名：安装与卸载会自动清理旧 `plugins/global-memory` 目录与旧 `<!-- global-memory:begin/end -->` 标记段（不丢用户其他内容，记忆数据沿用）。
+
+### MCP 热层投递（2026-12-22 补）
+- **MCP `instructions` 注入热层**（没有 OpenCode context 钩子的宿主也能看到 pinned 标题）：`initialize` 响应末尾附当前热层（复用 `renderHotLayer`：手工 pin 全展示 + 自动 pin ≤8 条 / 800 字），总长上限 1000 字符、超出截断并提示用 `memory_list`；没有 pinned 就不追加（instructions 与之前一致）。会话开始时算一次：全局层总能带上，项目层只认 `--project` / `AGENT_MEMORY_PROJECT_DIR` / cwd（MCP roots 在 initialize 之后才拿到）；中途 pin/unpin 下次连接才刷新。OpenCode 的 context 钩子不变（逐请求注入）。
+- **文案对齐**：`memory_save` 的热层提示、`pinned` 工具描述、策略文本统一改为「OpenCode 每次请求注入；MCP 宿主在会话开始时经 instructions 注入」。
+- **测试**：97 个（新增 2 个：`appendHotLayerToInstructions` 单元测试 + initialize 注入热层的集成测试）。
 
 ### 说明
 - `v0.1/`、`v0.2/` 目录保持原样（历史版本）。

@@ -8,6 +8,11 @@ import { mkdir, readFile, stat } from "node:fs/promises"
 import { basename, join, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { makeTempDir } from "./helpers.ts"
+import {
+  HOT_LAYER_INSTRUCTIONS_MAX_CHARS,
+  SERVER_INSTRUCTIONS,
+  appendHotLayerToInstructions,
+} from "../adapters/mcp/server.ts"
 
 const SERVER = fileURLToPath(new URL("../adapters/mcp/server.ts", import.meta.url))
 
@@ -500,6 +505,83 @@ test("MCP stdio server: --project / --global 命令行参数优先于环境变�
     assert.ok(registry.projects.some((item: unknown) => typeof item === "string" && samePath(item, join(cliProject, ".agent-memory"))))
     assert.ok((await stat(join(cliGlobal, "review-state.json"))).isFile())
     await assert.rejects(stat(join(envGlobal, "projects.json")))
+
+    client.child.stdin.end()
+    const exitCode = await waitExit(client)
+    assert.equal(exitCode, 0, `MCP server 应在 stdin EOF 后正常退出；stderr:\n${client.stderr}`)
+  } finally {
+    if (client.child.exitCode === null) client.child.kill()
+    await cleanup()
+  }
+})
+
+test("appendHotLayerToInstructions: 无热层原样返回；短热层追加；超长截断并提示 memory_list", () => {
+  assert.equal(appendHotLayerToInstructions("BASE", undefined), "BASE")
+  assert.equal(appendHotLayerToInstructions("BASE", "   "), "BASE")
+
+  const short = appendHotLayerToInstructions("BASE", "[记忆热层] 标题\n- [全局] a — 一")
+  assert.equal(short, "BASE\n\n[记忆热层] 标题\n- [全局] a — 一")
+
+  const longHot = [
+    "[记忆热层] 标题",
+    ...Array.from({ length: 30 }, (_, i) => `- [全局] id-${i} — ${"很长的标题".repeat(12)}`),
+  ].join("\n")
+  assert.ok(longHot.length > HOT_LAYER_INSTRUCTIONS_MAX_CHARS)
+  const out = appendHotLayerToInstructions("BASE", longHot)
+  assert.ok(out.startsWith("BASE\n\n[记忆热层] 标题\n- [全局] id-0 — "))
+  assert.ok(out.includes("热层过长已截断"))
+  assert.ok(out.includes("memory_list"))
+  assert.ok(out.length <= "BASE".length + HOT_LAYER_INSTRUCTIONS_MAX_CHARS + 60, `too long: ${out.length}`)
+})
+
+test("MCP stdio server: initialize 的 instructions 在会话开始时注入热层（pinned）标题（全局 + 已显式指定的项目）", async () => {
+  const { dir, cleanup } = await makeTempDir("gm-mcp-hot-")
+  const globalRoot = join(dir, "global")
+  const projectDir = join(dir, "project")
+  const env = { ...process.env, AGENT_MEMORY_HOME: globalRoot, AGENT_MEMORY_PROJECT_DIR: projectDir }
+  const client = new McpClient(env)
+  try {
+    // 没有任何 pinned → instructions 就是基础策略（不追加）
+    const first = await client.request("initialize", { protocolVersion: "2025-06-18", capabilities: {} })
+    assert.equal(first.result.instructions, SERVER_INSTRUCTIONS)
+
+    // 手工 pin（全局）
+    const savedGlobal = await client.request("tools/call", {
+      name: "memory_save",
+      arguments: { scope: "global", title: "热层：提交信息用中文", content: "提交信息用中文。", pinned: true },
+    })
+    const gid = /已保存全局记忆 (\S+)/.exec(savedGlobal.result.content[0].text as string)?.[1]
+    assert.ok(gid)
+    // 普通（未 pin）条目
+    await client.request("tools/call", {
+      name: "memory_save",
+      arguments: { scope: "global", title: "普通条目不应进热层", content: "普通条目的正文。" },
+    })
+    // 手工 pin（项目）
+    const savedProject = await client.request("tools/call", {
+      name: "memory_save",
+      arguments: { scope: "project", title: "热层：本项目用 pnpm", content: "本项目用 pnpm。", pinned: true },
+    })
+    const pid = /已保存项目记忆 (\S+)/.exec(savedProject.result.content[0].text as string)?.[1]
+    assert.ok(pid)
+
+    // 同一个 server 再 initialize（模拟下一次会话连接）：instructions 带上热层
+    const second = await client.request("initialize", { protocolVersion: "2025-06-18", capabilities: {} })
+    const instructions = second.result.instructions as string
+    assert.ok(instructions.startsWith(SERVER_INSTRUCTIONS))
+    assert.ok(instructions.includes("[记忆热层]"))
+    assert.ok(instructions.includes(`[全局] ${gid} — 热层：提交信息用中文`))
+    assert.ok(instructions.includes(`[项目] ${pid} — 热层：本项目用 pnpm`))
+    assert.equal(instructions.includes("普通条目不应进热层"), false)
+
+    // 取消 pin 后下次 initialize 不再注入
+    await client.request("tools/call", {
+      name: "memory_save",
+      arguments: { id: gid, scope: "global", title: "热层：提交信息用中文", content: "提交信息用中文。", pinned: false },
+    })
+    const third = await client.request("initialize", { protocolVersion: "2025-06-18", capabilities: {} })
+    assert.equal((third.result.instructions as string).includes(gid), false)
+    assert.ok((third.result.instructions as string).includes(pid))
 
     client.child.stdin.end()
     const exitCode = await waitExit(client)

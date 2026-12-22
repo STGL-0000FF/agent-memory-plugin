@@ -46,7 +46,7 @@ export type Entry = {
   projects: string[]
   created: string
   updated: string
-  /** true = 进入「热层」：标题常驻每次请求（正文仍应按需 read）。只给少数几条用。 */
+  /** true = 进入「热层」：标题注入上下文（OpenCode 每次请求；MCP 宿主会话开始时经 instructions）。只给少数几条用。 */
   pinned: boolean
   /**
    * 谁 pin 的（写 frontmatter `pinned_by`，旧条目没有此字段）。
