@@ -38,7 +38,7 @@
 
 - **两级分层**：`global`（跨项目通用）/ `project`（当前目录专属：`.opencode/memory` 或 `.agent-memory`）。
 - **两段式检索**：`memory_search` 默认只回标题；`snippet:true` 给 160 字摘要；看全文才 `memory_read`（或 `full:true`）。
-- **热层（pinned）**：常驻的只有「标题」，不要正文。手工 pin 全部展示、不占额度；自动 pin（来自 `memory_review`）有独立预算（≤8 条 / 800 字符），按近 30 天使用度升降与置换。
+- **热层（pinned）**：注入的只有「标题」，不要正文——OpenCode 每次请求经 context 钩子注入；MCP 宿主在会话开始时经 `instructions` 注入。手工 pin 全部展示、不占额度；自动 pin（来自 `memory_review`）有独立预算（≤8 条 / 800 字符），按近 30 天使用度升降与置换。
 - **域（facet）自动归属**：扁平条目 + 开放域集合；写入时按「标签种子 → 内容 tf-idf 质心 → 新建」自动定域（带三道护栏，支持中文域名）。
 - **三种边**：`supersedes`（口径更新链）/ `covers`（域摘要下钻）/ `related`（弱关联）。
 - **域摘要**：`type: summary` + `covers`；搜索命中同域会保送摘要，读取时提示过期。

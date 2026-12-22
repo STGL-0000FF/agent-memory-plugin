@@ -20,14 +20,14 @@
 - **安装/卸载脚本**：`install.sh`（Linux / macOS，bash）+ `install.ps1`（Windows，PowerShell）对等 —— 安装 / 原地升级 / `--uninstall` / `-Uninstall` 卸载（删插件目录、3 个斜杠命令、`AGENTS.md` 标记段，其余内容保留；**默认保留 memory 数据**，加 `--purge-data` / `-PurgeData` 才删记忆目录）；安装时清理 v0.2 根目录旧模块。
 - **MCP server 自动配置**：项目目录按 `--project` > `AGENT_MEMORY_PROJECT_DIR` > **MCP roots/list**（向客户端要工作区根，1.5s 超时）> cwd 自动识别；首次调用时自动 `ensureReviewState` + `registerProject`（纯 MCP 用户也会生成 `projects.json` / `review-state.json`）。
 - **策略文件宿主中立**：`instructions/AGENTS.md` 不再写死 `~/.config/opencode/memory`、`.opencode/memory`、`.gitignore` 等 OpenCode 专属措辞，改为通用描述。
-- **双语 README 补全**：能力对比表（OpenCode 9 工具 + 3 钩子 vs MCP 9 工具、无自动热层/提醒）、MCP 的 `env` 配置示例、自动识别说明、装完验证步骤、Node ≥22.18 要求与排错、卸载/升级说明、Windows 路径示例、MCP 工具名前缀提示。
+- **双语 README 补全**：能力对比表（OpenCode 9 工具 + 3 钩子 vs MCP 9 工具 + instructions 策略 / 会话级热层）、MCP 的 `env` 配置示例、自动识别说明、装完验证步骤、Node ≥22.18 要求与排错、卸载/升级说明、Windows 路径示例、MCP 工具名前缀提示。
 
 ### npm 就绪 + GitHub 安装（2026-12-22 补）
 - **根 `package.json` / `tsconfig.build.json` / `v0.3/cli.ts`**：`agent-memory-plugin@0.3.0`，`bin` 入口 `dist/cli.js`（`mcp`（默认）/ `install` / `uninstall [--purge-data]` / `--help` / `--version`），`engines: node >=18`，**运行时零依赖**（`devDependencies` 仅 TypeScript 构建用）。
 - **预构建 `dist/` 提交入库**：由 `v0.3/core` + `adapters/mcp/server.ts` + `v0.3/cli.ts` 编译出的纯 JS（相对 import 改写为 `.js`），Node ≥18 直接运行（`node dist/cli.js install`、`node dist/adapters/mcp/server.js`）——不需要 TypeScript 类型剥离，也不需要 npm 账号。
 - **支持 `npx -y github:STGL-0000FF/agent-memory-plugin [install|uninstall]`**：npm 的 git 依赖支持（无需发布到 npm registry，需要用户机器有 `git`）。
 - **修 MCP server 自启动守卫**：`import.meta.main` 在 Node <24 不可靠；改为比较 `realpath(process.argv[1])` 与 `realpath(import.meta.url)`，避免被 CLI import 时重复启动。
-- **新增 `v0.3/tests/cli.test.ts`**：13 个用例（`resolveConfigDir` / `mergeAgentsPolicy` / `removeAgentsPolicy` 纯逻辑，install/uninstall 临时目录，dist CLI 子进程，import 守卫）→ 总测试数 **92**。
+- **新增 `v0.3/tests/cli.test.ts`**：13 个用例（`resolveConfigDir` / `mergeAgentsPolicy` / `removeAgentsPolicy` 纯逻辑，install/uninstall 临时目录，dist CLI 子进程，import 守卫）→ 当前测试总数 **97**（含后续补充）。
 - **双语 README 更新**：`git clone` + 预构建 `dist/` 的 `node dist/cli.js install` / `node dist/adapters/mcp/server.js` 为默认路径；`npx github:…` 与 `install.ps1` / `install.sh` 作为备选；Node 版本要求分别注明（dist 用 ≥18，TS 源码用 ≥22.18 / 23+）。
 
 ### 卸载彻底性 + CI（2026-12-22 补）

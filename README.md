@@ -38,7 +38,7 @@ See [CHANGELOG.md](./CHANGELOG.md) for details.
 
 - **Two tiers**: `global` (shared across projects) / `project` (per workspace, `.opencode/memory` or `.agent-memory`).
 - **Two-stage retrieval**: `memory_search` returns titles only by default; `snippet:true` adds a 160-char digest; read full bodies with `memory_read` (or `full:true`).
-- **Hot layer (pinned)**: only *titles* are always injected, never bodies. Manual pins are always shown and don't consume quota; auto pins (from `memory_review`) have their own budget (≤8 items / 800 chars) and get promoted/demoted/displaced by recent usage.
+- **Hot layer (pinned)**: only *titles* are injected, never bodies — on OpenCode on every request (context hook), on MCP hosts once at session start via `instructions`. Manual pins are always shown and don't consume quota; auto pins (from `memory_review`) have their own budget (≤8 items / 800 chars) and get promoted/demoted/displaced by recent usage.
 - **Automatic domain facets**: flat entries + open-ended domains; on write, a domain is picked by tag seeds → content tf-idf centroid → new domain (with guardrails, Chinese domains supported).
 - **Three edge kinds**: `supersedes` (version chain), `covers` (summary → entries), `related` (weak link).
 - **Domain summaries**: `type: summary` + `covers`; searches promote the summary of a hit domain; reads warn when a summary is stale.
