@@ -1,4 +1,4 @@
-# Agent Memory Plugin（global-memory）
+# Agent Memory Plugin
 
 [English](./README.md) | [简体中文](./README.zh-CN.md)
 
