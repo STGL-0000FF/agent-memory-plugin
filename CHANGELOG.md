@@ -1,0 +1,32 @@
+# 变更记录
+
+## v0.2 — 2026-12
+
+当前版本：由单文件拆成 8 个模块，并补齐域护栏、摘要层、定期复盘、证据链与自动化测试。
+
+### 新增 / 变更
+- **模块化**：`index.ts`（入口：工具与钩子）/ `types.ts` / `text.ts` / `storage.ts` / `search.ts` / `domain.ts` / `review.ts` / `source.ts`。
+- **定期记忆复盘** `memory_review`：
+  - usage 驱动自动 pin/unpin（`pinned_by: review`；人工 pin 永不自动降）；
+  - 遗忘：180 天未用且未更新 → `archive/`（可恢复，单次 ≤10 条，永不 permanent 删除）；
+  - 近重复保守合并、孤儿域并入、摘要检查；
+  - 跨项目晋升（`projects.json` 登记项目层，`promoted_signatures` 去重）；
+  - 到点提醒（`review-state.json` + `context` 钩子，7 天周期，当天一次）；
+  - `reviews/*.md` 报告 + `REVIEW.md`；`dry_run` 预览；先算计划再执行、幂等。
+- **热层预算**：手工 pin（无 `pinned_by: review`）全部展示、不占计数与字符预算；自动 pin 单独预算（`HOT_AUTO_LIMIT=8` / `HOT_AUTO_TOTAL_CHARS=800`）；自动池满时按近 30 天使用度置换最低的自动 pin。
+- **域归属**：顺序改为「显式 → 标签种子 → 内容 tf-idf 质心 → 新建」；新建三道闸（短正文不建 / 非内置域上限 15 / 域名只用标签）；支持中文域名；写入 `domain_via` / `domain_score`；`audit` 增加域健康（非内置域、孤儿域并入建议）。
+- **摘要层**：`type: summary` + `covers`；`memory_audit` 对 ≥15 条且无摘要的域给出可照抄参数；`memory_search` 保送同域摘要（【域摘要】）；`memory_read` 提示摘要过期。
+- **证据链**：`memory_save({ source })` 记录 `source_hash`(sha256) / `source_mtime` 并对 ≤5MB 的本地文件存快照 `sources/<id>/<basename>`；`memory_read` / `memory_search(snippet|full)` / `memory_audit` 校验「源一致 / 源已变 / 缺失(快照可用) / 不可查」；`memory_move` 随迁 `sources/`。
+- **安全与数据正确性**：id 白名单与路径收敛；归档失败不丢原件；`supersedes` 跨层 + 链式 + 先校验后创建；BOM / 空 frontmatter / 损坏条目可见；`INDEX.jsonl` 原子写 + `pinned`；`permanent` 清 history/archive/sources；输入校验（tags/projects/covers）。
+- **成本与检索**：`context` 钩子改读 `INDEX.jsonl`（对账失败回退全量）；`Store.list()` 并发读；save 只做一次全量 collect；audit 预计算；`usage.jsonl` 上限 5000 行；截断按 block 边界；同义词双向 + 扩展词分词；弱相关匹配修正。
+- **工程**：`tests/` 68 个用例（Node 内置 `node:test`，临时目录 fixture，零第三方依赖）；`test.ps1` 一键跑；`PLUGIN_VERSION` 写入日志与 `INDEX.md` 头部。
+
+## v0.1 — 2026-10
+
+初始版本：单文件 `plugin/global-memory/index.ts`（约 1,750 行）。
+
+- 两级记忆（`global` / `project`），8 个工具：save / search / list / read / move / delete / audit / map；
+- markdown + frontmatter 存储；两段式检索（标题级 / snippet / full）；
+- 扁平条目 + 开放域 facet + 三种边（supersedes / covers / related）；
+- IDF 加权 + 中文同义词；`usage.jsonl` 使用记录；`memory_audit` 体检；
+- 热层（pinned 标题常驻）；prompt / context / compaction 钩子。
