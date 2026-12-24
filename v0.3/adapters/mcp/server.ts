@@ -44,7 +44,7 @@ import { TOOL_DEFINITIONS } from "../../core/tools.ts"
 import type { ToolName } from "../../core/tools.ts"
 
 export const SERVER_NAME = "agent-memory"
-export const SERVER_VERSION = "0.3.0"
+export const SERVER_VERSION = "0.3.1"
 export const DEFAULT_PROTOCOL_VERSION = "2024-11-05"
 /** MCP 工具名前缀：memory_save / memory_search / … */
 export const MCP_TOOL_PREFIX = "memory_"

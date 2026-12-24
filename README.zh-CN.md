@@ -34,6 +34,10 @@
 
 细节见 [CHANGELOG.md](./CHANGELOG.md)。
 
+### 版本规则
+
+遵循 [语义化版本（SemVer）](https://semver.org/lang/zh-CN/)：当前 minor 线为 `0.3.x`——patch 版（`0.3.1`、`0.3.2`…）只含文档、测试与 bug 修复；新增功能升 minor（如 `0.4.0`）。`package.json`、`PLUGIN_VERSION` 与 git tag（`v0.3.1` 等）保持同步，每次发版都记入 [CHANGELOG.md](./CHANGELOG.md)。`v0.1/`、`v0.2/`、`v0.3/` 目录是各 minor 线的源码（`v0.3/` 为当前）。
+
 ## 特性
 
 - **两级分层**：`global`（跨项目通用）/ `project`（当前目录专属：`.opencode/memory` 或 `.agent-memory`）。
@@ -88,7 +92,7 @@ cd agent-memory-plugin
 
 ```bash
 node dist/cli.js --help
-node dist/cli.js --version      # 0.3.0
+node dist/cli.js --version      # 0.3.1
 ```
 
 > **不想 clone？** 只要有 `git` + Node ≥18，可以用 npm 的 git 支持直接从 GitHub 运行（首次较慢，npm 会准备临时构建环境）：`npx -y github:STGL-0000FF/agent-memory-plugin --version`。
@@ -350,7 +354,7 @@ npm test                 # 97 个用例（node --test "v0.3/tests/*.test.ts"）�
 
 - **启动 MCP server 或测试报 `SyntaxError` / `Unknown file extension ".ts"`** → Node 版本太旧，跑不了 TS 源码（`v0.3/*.ts`）。用预构建的 `dist/`（Node ≥18），或升级到 Node ≥22.18 / 23+。
 - **MCP 宿主里看不到工具** → 看宿主的 MCP 日志（server 日志打到 stderr）。用 `npx github:` 方式首次启动可能要 ~20 秒（npm 在准备包）：先在终端跑一次 `npx -y github:STGL-0000FF/agent-memory-plugin --version`，或者用 clone 后的 `dist/` 路径（秒启动）。
-- **OpenCode 里看不到记忆工具** → 跑 `opencode service restart`；确认 `~/.config/opencode/plugins/memory/index.ts` 存在、`~/.config/opencode/AGENTS.md` 里有 `<!-- memory:begin -->` … `<!-- memory:end -->` 段；看 OpenCode 日志里有没有 `[memory] v0.3.0 loaded`。
+- **OpenCode 里看不到记忆工具** → 跑 `opencode service restart`；确认 `~/.config/opencode/plugins/memory/index.ts` 存在、`~/.config/opencode/AGENTS.md` 里有 `<!-- memory:begin -->` … `<!-- memory:end -->` 段；看 OpenCode 日志里有没有 `[memory] v0.3.1 loaded`。
 - **项目记忆写到了错的目录**（MCP 宿主）→ 显式设 `AGENT_MEMORY_PROJECT_DIR`（或传 `--project <dir>`）。
 
 ## 隐私与安全

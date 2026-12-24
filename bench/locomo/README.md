@@ -24,7 +24,7 @@ agent-memory systems (Mem0, Zep, LangMem, A-Mem, …).
 
 ## Protocol
 
-All memory operations go through the plugin's own `dist/core/api.js` (v0.3.0) — no LLM fact extraction,
+All memory operations go through the plugin's own `dist/core/api.js` (v0.3.1) — no LLM fact extraction,
 no manual curation.
 
 1. **Ingest** — each conversation gets its own isolated memory store (temp dir). Every dialogue turn

@@ -39,9 +39,15 @@ class McpClient {
 
   constructor(env: Record<string, string | undefined>, cwd?: string, options: McpClientOptions = {}) {
     this.rootsDirs = options.rootsDirs
+    // 测试必须与宿主环境隔离：宿主机若配置了 AGENT_MEMORY_EMBEDDING_*（语义召回），
+    // 不能让 MCP 子进程读到，否则会真的调 embedding 接口、返回「词法+语义混合」破坏词法断言。
+    const cleanEnv = { ...env }
+    delete cleanEnv.AGENT_MEMORY_EMBEDDING_URL
+    delete cleanEnv.AGENT_MEMORY_EMBEDDING_MODEL
+    delete cleanEnv.AGENT_MEMORY_EMBEDDING_KEY
     this.child = spawn(process.execPath, [SERVER, ...(options.args ?? [])], {
       cwd,
-      env: env as NodeJS.ProcessEnv,
+      env: cleanEnv as NodeJS.ProcessEnv,
       stdio: ["pipe", "pipe", "pipe"],
     })
     this.child.stdout.setEncoding("utf8")
@@ -144,7 +150,7 @@ test("MCP stdio server: initialize → tools/list → memory_save → memory_sea
     assert.equal(init.jsonrpc, "2.0")
     assert.equal(init.result.protocolVersion, "2025-06-18")
     assert.deepEqual(init.result.capabilities, { tools: {} })
-    assert.deepEqual(init.result.serverInfo, { name: "agent-memory", version: "0.3.0" })
+    assert.deepEqual(init.result.serverInfo, { name: "agent-memory", version: "0.3.1" })
     assert.equal(typeof init.result.instructions, "string")
     assert.ok(init.result.instructions.length > 10)
 

@@ -1,5 +1,11 @@
 # 变更记录
 
+## 0.3.1 — 2026-12-24（patch）
+
+- 文档：README 新增「版本规则 / Versioning」小节（SemVer：`0.3.1`、`0.3.2`… 为 patch 小修；新功能升 minor 如 `0.4.0`，发版前确认）。
+- 版本号统一为 `0.3.1`（`package.json`、`PLUGIN_VERSION`、MCP `SERVER_VERSION`、测试断言、README 示例、bench 脚本）。
+- 说明：`0.3.0`（下方 v0.3 条目）已包含可选语义召回（hybrid search）与 LoCoMo 实测结果（见 `bench/locomo/README.md`）。
+
 ## v0.3 — 2026-12-22
 
 通用化：宿主无关核心 + OpenCode / MCP 适配 + 中英 README。

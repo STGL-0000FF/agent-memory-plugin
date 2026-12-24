@@ -34,6 +34,10 @@ The core is identical in both; the per-request hooks are OpenCode-specific (they
 
 See [CHANGELOG.md](./CHANGELOG.md) for details.
 
+### Versioning
+
+Releases follow [Semantic Versioning](https://semver.org/): the current line is `0.3.x` — patch releases (`0.3.1`, `0.3.2`, …) carry documentation, test and bug fixes; a new feature bumps the minor version (e.g. `0.4.0`). The version in `package.json`, `PLUGIN_VERSION` and the git tags (`v0.3.1`, …) are kept in sync, and every release is recorded in [CHANGELOG.md](./CHANGELOG.md). The `v0.1/`, `v0.2/`, `v0.3/` folders hold the source of each minor line (`v0.3/` is current).
+
 ## Features
 
 - **Two tiers**: `global` (shared across projects) / `project` (per workspace, `.opencode/memory` or `.agent-memory`).
@@ -88,7 +92,7 @@ The repo ships a **prebuilt `dist/`** (compiled JavaScript) — the CLI and MCP 
 
 ```bash
 node dist/cli.js --help
-node dist/cli.js --version      # 0.3.0
+node dist/cli.js --version      # 0.3.1
 ```
 
 > **No clone?** With `git` + Node ≥18, npm's git support can run the CLI straight from GitHub (the first run is slower — npm prepares a temporary build environment): `npx -y github:STGL-0000FF/agent-memory-plugin --version`.
@@ -350,7 +354,7 @@ The package has **zero runtime dependencies** (nothing is installed at runtime).
 
 - **`SyntaxError` / `Unknown file extension ".ts"`** when starting the MCP server or the tests → your Node is too old for the TypeScript source (`v0.3/*.ts`). Use the prebuilt `dist/` files (Node ≥18) or upgrade to Node ≥22.18 / 23+.
 - **MCP host lists no tools** → check the host's MCP log (the server logs to stderr). With the `npx github:` variant the first launch can take ~20 s while npm prepares the package; run `npx -y github:STGL-0000FF/agent-memory-plugin --version` once in a terminal first, or use the cloned `dist/` path (starts instantly).
-- **OpenCode doesn't show the memory tools** → run `opencode service restart`; confirm `~/.config/opencode/plugins/memory/index.ts` exists and that `~/.config/opencode/AGENTS.md` contains the `<!-- memory:begin -->` … `<!-- memory:end -->` block; check the OpenCode log for `[memory] v0.3.0 loaded`.
+- **OpenCode doesn't show the memory tools** → run `opencode service restart`; confirm `~/.config/opencode/plugins/memory/index.ts` exists and that `~/.config/opencode/AGENTS.md` contains the `<!-- memory:begin -->` … `<!-- memory:end -->` block; check the OpenCode log for `[memory] v0.3.1 loaded`.
 - **Project memory lands in the wrong folder** (MCP hosts) → set `AGENT_MEMORY_PROJECT_DIR` (or pass `--project <dir>`) explicitly.
 
 ## Privacy & safety
