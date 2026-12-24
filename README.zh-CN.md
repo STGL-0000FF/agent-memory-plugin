@@ -51,6 +51,7 @@
 ```
 agent-memory-plugin/
 ├── .github/workflows/test.yml   CI：npm ci + build + tests（Ubuntu & Windows，Node 22 & 24）
+├── bench/locomo/         LoCoMo 基准脚本 + 试跑结果（数据集不提交）
 ├── dist/                 预构建 JS（CLI + MCP server + core，由 v0.3 编译；Node ≥18 可直接运行）
 ├── package.json          npm 包信息 + `agent-memory-plugin` bin（也支持 npx github:…）
 ├── tsconfig.build.json   dist/ 构建配置
@@ -302,6 +303,20 @@ OpenCode 插件选项（在 `opencode.json` 里用对象形式传）：
 
 - `directory`：全局记忆根（优先级高于环境变量/默认路径）。
 - `project_root`：`workspace`（默认 —— `<会话目录>/.opencode/memory` 或 `.agent-memory`，一个目录一个项目）或 `canonical`（归一到 git/仓库根，worktree 与子目录共用一份）。
+
+## Benchmark — LoCoMo（试水，2026-12-24）
+
+在 [LoCoMo](https://github.com/snap-research/locomo) 上的第一次试跑（10 段对话；计分题 1,540 道，类别 1–4，对抗题按 Mem0 的惯例排除）。每轮对话用 `memory_save` 存成一条记忆，检索用 `memory_search`（无向量、无 LLM 抽取）；QA 用 100 题分层抽样，由 `opencode-go/deepseek-v4.1-flash` 作答，按官方 token F1 + 二值 LLM 判分计分。
+
+| 检索（全量计分题，有证据标注的 1,536 题） | Recall@10 | Recall@20 | MRR@20 |
+|---|---:|---:|---:|
+| 全部类别 | 0.601 | 0.671 | 0.427 |
+
+| QA 抽样（n = 100，每类 25 题） | F1 | 判分准确率 |
+|---|---:|---:|
+| 全部类别 | 0.305 | 52%（其中检索命中的 52 题上为 76.9%） |
+
+分类别数字、已发表的参照分数与局限见 [`bench/locomo/README.md`](./bench/locomo/README.md)。复现：`node bench/locomo/run.mjs retrieval` / `qa`。数据集为 CC BY-NC 4.0，未提交入库。
 
 ## 开发与测试
 

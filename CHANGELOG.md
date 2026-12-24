@@ -46,6 +46,10 @@
 - **文案对齐**：`memory_save` 的热层提示、`pinned` 工具描述、策略文本统一改为「OpenCode 每次请求注入；MCP 宿主在会话开始时经 instructions 注入」。
 - **测试**：97 个（新增 2 个：`appendHotLayerToInstructions` 单元测试 + initialize 注入热层的集成测试）。
 
+### LoCoMo benchmark（2026-12-24 补）
+- 新增 `bench/locomo/`：零依赖脚本 `run.mjs` + `lib.mjs`（Porter 词干 + 官方 LoCoMo token F1、OpenCode Go API 调用、二值 LLM judge）+ `results/`（`retrieval.json` 全量 1,540 题；`qa-sample100.json` 抽样 100 题）；数据集 CC BY-NC 4.0 不提交（`bench/locomo/.gitignore` 忽略 `data/`）。
+- 试跑结果：检索层（每轮对话 = 1 条记忆，`memory_search` top-20）overall R@10 **0.601** / R@20 **0.671** / MRR@20 **0.427**；QA（100 题分层抽样，deepseek-v4.1-flash 默认推理强度，F1 + LLM 判分）overall F1 **0.305**、判分准确率 **52%**（检索命中时 76.9%）。分类别数字与已发表参照分数见 `bench/locomo/README.md`。
+
 ### 说明
 - `v0.1/`、`v0.2/` 目录保持原样（历史版本）。
 - 工具行为、输出 / 错误文案、钩子行为与 v0.2 相同（仅默认路径解析按上面新增规则）。

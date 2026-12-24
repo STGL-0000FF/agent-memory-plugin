@@ -1,0 +1,2953 @@
+{
+  "meta": {
+    "benchmark": "LoCoMo (snap-research/locomo, locomo10.json)",
+    "task": "QA on a seeded stratified sample of 100 scored questions (categories 1-4; adversarial excluded)",
+    "seed": 20261224,
+    "sample_size": 100,
+    "top_k": 10,
+    "answer_model": "deepseek-v4.1-flash",
+    "judge_model": "deepseek-v4.1-flash",
+    "reasoning_effort": "model default",
+    "temperature": 0,
+    "protocol": "memories = memory_search(query=question, limit=top_k, scope=project) over per-turn memories; answer prompt asks for a short phrase; gold = locomo10 answer; F1 = official LoCoMo token F1 (normalize + Porter stem; cat 1 comma-split max); judge = binary LLM judge (CORRECT/WRONG) with paraphrase/list/date tolerance",
+    "generated_at": "2026-12-24T06:47:29.714Z",
+    "elapsed_s": 205.2
+  },
+  "counts": {
+    "sampled": 100,
+    "ok": 100,
+    "errors": 0
+  },
+  "usage": {
+    "answer": {
+      "calls": 100,
+      "prompt_tokens": 72920,
+      "completion_tokens": 11186
+    },
+    "judge": {
+      "calls": 100,
+      "prompt_tokens": 19753,
+      "completion_tokens": 4781
+    }
+  },
+  "overall": {
+    "n": 100,
+    "f1": 0.3046,
+    "judge_acc": 0.52,
+    "judge_unknown": 0
+  },
+  "by_category": [
+    {
+      "category": 1,
+      "name": "multi-hop",
+      "n": 25,
+      "f1": 0.21,
+      "judge_acc": 0.6,
+      "judge_unknown": 0
+    },
+    {
+      "category": 2,
+      "name": "temporal",
+      "n": 25,
+      "f1": 0.404,
+      "judge_acc": 0.56,
+      "judge_unknown": 0
+    },
+    {
+      "category": 3,
+      "name": "open-domain",
+      "n": 25,
+      "f1": 0.1226,
+      "judge_acc": 0.24,
+      "judge_unknown": 0
+    },
+    {
+      "category": 4,
+      "name": "single-hop",
+      "n": 25,
+      "f1": 0.4817,
+      "judge_acc": 0.68,
+      "judge_unknown": 0
+    }
+  ],
+  "per_question": [
+    {
+      "sample_id": "conv-26",
+      "category": 1,
+      "category_name": "multi-hop",
+      "question": "What does Melanie do to destress?",
+      "gold": "Running, pottery",
+      "evidence": [
+        "D7:22",
+        "D5:4"
+      ],
+      "retrieved_dia": [
+        "D17:22",
+        "D13:15",
+        "D13:2",
+        "D11:13",
+        "D7:20",
+        "D13:1",
+        "D8:11",
+        "D15:8",
+        "D12:17",
+        "D10:9"
+      ],
+      "answer": "Running",
+      "f1": 0.5,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-41",
+      "category": 1,
+      "category_name": "multi-hop",
+      "question": "What events for veterans has John participated in?",
+      "gold": "Petition, march, party, visiting veterans hospital, 5K charity run",
+      "evidence": [
+        "D15:1",
+        "D15:11",
+        "D21:22",
+        "D24:1",
+        "D29:4"
+      ],
+      "retrieved_dia": [
+        "D29:3",
+        "D21:22",
+        "D27:14",
+        "D8:5",
+        "D29:9",
+        "D29:2",
+        "D10:10",
+        "D10:11",
+        "D8:12",
+        "D3:5"
+      ],
+      "answer": "A marching event for veterans' rights",
+      "f1": 0.1016,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-42",
+      "category": 1,
+      "category_name": "multi-hop",
+      "question": "What is Joanna inspired by?",
+      "gold": "Personal experiences,her own journey ofself discovery, Nate,nature, validation,stories about findingcourage and takingrisks, people she knows, stuff she sees, imagination",
+      "evidence": [
+        "D4:6",
+        "D7:6",
+        "D11:11",
+        "D26:3",
+        "D26:7",
+        "D25:10"
+      ],
+      "retrieved_dia": [
+        "D25:7",
+        "D4:15",
+        "D28:14",
+        "D22:15",
+        "D4:12",
+        "D28:21",
+        "D26:4",
+        "D26:7",
+        "D26:3",
+        "D17:2"
+      ],
+      "answer": "Stories about finding courage and taking risks.",
+      "f1": 0.0444,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-30",
+      "category": 1,
+      "category_name": "multi-hop",
+      "question": "Which events has Jon participated in to promote his business venture?",
+      "gold": "fair, networking events, dance competition",
+      "evidence": [
+        "D10:1",
+        "D16:6",
+        "D8:4"
+      ],
+      "retrieved_dia": [
+        "D14:1",
+        "D7:2",
+        "D1:3",
+        "D17:8",
+        "D10:8",
+        "D19:1",
+        "D16:7",
+        "D10:1",
+        "D16:6",
+        "D6:1"
+      ],
+      "answer": "A fair and networking events",
+      "f1": 0.3556,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-41",
+      "category": 1,
+      "category_name": "multi-hop",
+      "question": "What states has Maria vacationed at?",
+      "gold": "Oregon, Florida",
+      "evidence": [
+        "D19:23",
+        "D18:3"
+      ],
+      "retrieved_dia": [
+        "D8:5",
+        "D29:3",
+        "D25:1",
+        "D32:11",
+        "D19:8",
+        "D18:8",
+        "D15:5",
+        "D14:1",
+        "D13:1",
+        "D12:3"
+      ],
+      "answer": "Not mentioned",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-42",
+      "category": 1,
+      "category_name": "multi-hop",
+      "question": "What video games does Nate play?",
+      "gold": "Valorant, Counter Strike:Global Offensive,Xenoblade Chronicles, StreetFighter, Cyberpunk 2077",
+      "evidence": [
+        "D10:6",
+        "D27:1",
+        "D27:23",
+        "D1:7",
+        "D23:17"
+      ],
+      "retrieved_dia": [
+        "D23:15",
+        "D9:10",
+        "D1:11",
+        "D27:25",
+        "D9:11",
+        "D16:2",
+        "D27:17",
+        "D23:11",
+        "D23:10",
+        "D28:18"
+      ],
+      "answer": "Nintendo games",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-42",
+      "category": 1,
+      "category_name": "multi-hop",
+      "question": "What recommendations has Nate received from Joanna?",
+      "gold": "\"Eternal Sunshine of the Spotless Mind\" movie, \"A Court of Thorns and Roses\" book, pointers for making living room comfy, starting a cork board for memories, \"Little Women\" movie",
+      "evidence": [
+        "D1:16",
+        "D3:17",
+        "D15:14",
+        "D15:15",
+        "D19:15",
+        "D19:16",
+        "D23:26"
+      ],
+      "retrieved_dia": [
+        "D9:13",
+        "D22:9",
+        "D28:23",
+        "D19:1",
+        "D20:1",
+        "D22:7",
+        "D19:13",
+        "D15:3",
+        "D1:15",
+        "D18:8"
+      ],
+      "answer": "A movie about sisterhood, love, and chasing dreams",
+      "f1": 0.1371,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-26",
+      "category": 1,
+      "category_name": "multi-hop",
+      "question": "What did Melanie paint recently?",
+      "gold": "sunset",
+      "evidence": [
+        "D8:6; D9:17"
+      ],
+      "retrieved_dia": [
+        "D14:30",
+        "D13:8",
+        "D17:13",
+        "D13:1",
+        "D17:12",
+        "D8:20",
+        "D7:12",
+        "D1:4",
+        "D10:15",
+        "D16:14"
+      ],
+      "answer": "A horse painting",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-48",
+      "category": 1,
+      "category_name": "multi-hop",
+      "question": "What symbolic gifts do Deborah and Jolene have from their mothers?",
+      "gold": "pendants",
+      "evidence": [
+        "D1:8",
+        "D1:9"
+      ],
+      "retrieved_dia": [
+        "D22:2",
+        "D22:5",
+        "D22:4",
+        "D11:9",
+        "D5:9",
+        "D22:15",
+        "D28:5",
+        "D22:7",
+        "D19:7",
+        "D13:4"
+      ],
+      "answer": "Not mentioned",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-41",
+      "category": 1,
+      "category_name": "multi-hop",
+      "question": "What desserts has Maria made?",
+      "gold": "Banana split sundae, Peach cobbler",
+      "evidence": [
+        "D2:25",
+        "D13:18"
+      ],
+      "retrieved_dia": [
+        "D13:18",
+        "D32:11",
+        "D8:5",
+        "D27:4",
+        "D11:10",
+        "D6:12",
+        "D27:5",
+        "D24:1",
+        "D18:4",
+        "D13:17"
+      ],
+      "answer": "Not mentioned",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-47",
+      "category": 1,
+      "category_name": "multi-hop",
+      "question": "What happened to John's job situation in 2022?",
+      "gold": "quit his IT Job, secured his dream job, aspires to become an eSports competition organizer",
+      "evidence": [
+        "D4:36",
+        "D18:1",
+        "D18:7"
+      ],
+      "retrieved_dia": [
+        "D29:2",
+        "D25:2",
+        "D14:1",
+        "D18:1",
+        "D18:15",
+        "D9:3",
+        "D17:9",
+        "D13:4",
+        "D10:13",
+        "D28:1"
+      ],
+      "answer": "He left his IT job and started a new job he loves.",
+      "f1": 0.2381,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-26",
+      "category": 1,
+      "category_name": "multi-hop",
+      "question": "What musical artists/bands has Melanie seen?",
+      "gold": "Summer Sounds, Matt Patterson",
+      "evidence": [
+        "D15:16",
+        "D11:3"
+      ],
+      "retrieved_dia": [
+        "D16:14",
+        "D15:23",
+        "D14:13",
+        "D19:11",
+        "D6:13",
+        "D16:10",
+        "D7:24",
+        "D7:22",
+        "D7:10",
+        "D5:2"
+      ],
+      "answer": "Not mentioned",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-49",
+      "category": 1,
+      "category_name": "multi-hop",
+      "question": "What kind of car does Evan drive?",
+      "gold": "Prius",
+      "evidence": [
+        "D1:2",
+        "D1:4",
+        "D18:1",
+        "D18:3",
+        "D22:2"
+      ],
+      "retrieved_dia": [
+        "D7:2",
+        "D19:15",
+        "D7:5",
+        "D17:3",
+        "D11:16",
+        "D20:14",
+        "D25:3",
+        "D25:6",
+        "D22:2",
+        "D10:7"
+      ],
+      "answer": "Prius",
+      "f1": 1,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-42",
+      "category": 1,
+      "category_name": "multi-hop",
+      "question": "How has Nate tried to disburse his vegan ice-cream recipes?",
+      "gold": "teaching others, cooking show",
+      "evidence": [
+        "D18:8",
+        "D21:4"
+      ],
+      "retrieved_dia": [
+        "D21:4",
+        "D20:1",
+        "D27:8",
+        "D18:8",
+        "D22:1",
+        "D17:18",
+        "D20:2",
+        "D28:1",
+        "D10:6",
+        "D21:11"
+      ],
+      "answer": "By teaching people on his own cooking show.",
+      "f1": 0.3,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-42",
+      "category": 1,
+      "category_name": "multi-hop",
+      "question": "What is something Nate gave to Joanna that brings her a lot of joy?",
+      "gold": "stuffed toy pup",
+      "evidence": [
+        "D13:9",
+        "D24:2"
+      ],
+      "retrieved_dia": [
+        "D2:24",
+        "D27:9",
+        "D25:25",
+        "D29:2",
+        "D24:8",
+        "D28:8",
+        "D24:4",
+        "D4:9",
+        "D3:3",
+        "D8:2"
+      ],
+      "answer": "A stuffed animal dog named Tilly",
+      "f1": 0.2222,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-43",
+      "category": 1,
+      "category_name": "multi-hop",
+      "question": "What outdoor activities does John enjoy?",
+      "gold": "Hiking, surfing",
+      "evidence": [
+        "D3:27",
+        "D12:6"
+      ],
+      "retrieved_dia": [
+        "D15:28",
+        "D12:16",
+        "D25:4",
+        "D25:2",
+        "D15:29",
+        "D24:8",
+        "D20:42",
+        "D8:15",
+        "D20:31",
+        "D14:10"
+      ],
+      "answer": "Hiking and outdoor activities",
+      "f1": 0.25,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-26",
+      "category": 1,
+      "category_name": "multi-hop",
+      "question": "What symbols are important to Caroline?",
+      "gold": "Rainbow flag, transgender symbol",
+      "evidence": [
+        "D14:15",
+        "D4:1"
+      ],
+      "retrieved_dia": [
+        "D18:5",
+        "D15:4",
+        "D11:7",
+        "D7:26",
+        "D6:16",
+        "D2:3",
+        "D18:4",
+        "D16:9",
+        "D15:9",
+        "D14:15"
+      ],
+      "answer": "Rainbow flag and eagle",
+      "f1": 0.4,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-41",
+      "category": 1,
+      "category_name": "multi-hop",
+      "question": "What martial arts has John done?",
+      "gold": "Kickboxing, Taekwondo",
+      "evidence": [
+        "D2:28",
+        "D1:4"
+      ],
+      "retrieved_dia": [
+        "D25:10",
+        "D25:16",
+        "D29:3",
+        "D8:5",
+        "D23:12",
+        "D29:9",
+        "D24:11",
+        "D17:4",
+        "D26:8",
+        "D25:17"
+      ],
+      "answer": "Not mentioned",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-44",
+      "category": 1,
+      "category_name": "multi-hop",
+      "question": "What has Andrew done with his dogs?",
+      "gold": "Taking walks and hiking",
+      "evidence": [
+        "D14:27",
+        "D24:8"
+      ],
+      "retrieved_dia": [
+        "D13:13",
+        "D22:1",
+        "D9:16",
+        "D9:8",
+        "D25:5",
+        "D23:11",
+        "D22:8",
+        "D15:1",
+        "D11:4",
+        "D10:16"
+      ],
+      "answer": "His pup chased a squirrel.",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-49",
+      "category": 1,
+      "category_name": "multi-hop",
+      "question": "How many roadtrips did Evan take in May 2023?",
+      "gold": "two",
+      "evidence": [
+        "D1:4",
+        "D2:1"
+      ],
+      "retrieved_dia": [
+        "D25:3",
+        "D17:5",
+        "D15:9",
+        "D13:2",
+        "D1:8",
+        "D7:2",
+        "D1:15",
+        "D8:27",
+        "D8:15",
+        "D24:19"
+      ],
+      "answer": "Not mentioned",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-48",
+      "category": 1,
+      "category_name": "multi-hop",
+      "question": "What kind of engineering projects has Jolene worked on?",
+      "gold": "electrical engineering, robotics, sustainable water purifier, productive and affordable aerial surveillance system",
+      "evidence": [
+        "D1:2",
+        "D3:1",
+        "D4:5",
+        "D17:10",
+        "D17:12"
+      ],
+      "retrieved_dia": [
+        "D13:7",
+        "D22:6",
+        "D19:2",
+        "D13:9",
+        "D22:8",
+        "D17:7",
+        "D7:10",
+        "D7:1",
+        "D14:13",
+        "D22:7"
+      ],
+      "answer": "Not mentioned",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-50",
+      "category": 1,
+      "category_name": "multi-hop",
+      "question": "Which types of cars does Dave like the most?",
+      "gold": "classic vintage cars",
+      "evidence": [
+        "D4:5",
+        "D1:2",
+        "D3:12",
+        "D4:7"
+      ],
+      "retrieved_dia": [
+        "D30:5",
+        "D7:4",
+        "D3:12",
+        "D28:26",
+        "D2:9",
+        "D30:12",
+        "D9:17",
+        "D17:2",
+        "D12:2",
+        "D25:13"
+      ],
+      "answer": "Classic cars",
+      "f1": 0.8,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-50",
+      "category": 1,
+      "category_name": "multi-hop",
+      "question": "Which bands has Dave enjoyed listening to?",
+      "gold": "Aerosmith, The Fireworks",
+      "evidence": [
+        "D2:10",
+        "D23:9"
+      ],
+      "retrieved_dia": [
+        "D30:1",
+        "D28:39",
+        "D3:3",
+        "D26:4",
+        "D25:15",
+        "D15:13",
+        "D16:14",
+        "D15:10",
+        "D3:2",
+        "D2:10"
+      ],
+      "answer": "Aerosmith",
+      "f1": 0.5,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-26",
+      "category": 1,
+      "category_name": "multi-hop",
+      "question": "What do Melanie's kids like?",
+      "gold": "dinosaurs, nature",
+      "evidence": [
+        "D6:6",
+        "D4:8"
+      ],
+      "retrieved_dia": [
+        "D11:7",
+        "D10:9",
+        "D8:5",
+        "D8:33",
+        "D15:2",
+        "D4:14",
+        "D17:3",
+        "D13:1",
+        "D17:7",
+        "D19:3"
+      ],
+      "answer": "Exploring and playing outdoors",
+      "f1": 0,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-44",
+      "category": 1,
+      "category_name": "multi-hop",
+      "question": "How does Andrew feel about his current work?",
+      "gold": "Stressful",
+      "evidence": [
+        "D12:3",
+        "D16:1",
+        "D18:1",
+        "D10:16"
+      ],
+      "retrieved_dia": [
+        "D18:2",
+        "D20:25",
+        "D3:9",
+        "D6:2",
+        "D22:1",
+        "D8:6",
+        "D19:11",
+        "D11:3",
+        "D22:12",
+        "D6:9"
+      ],
+      "answer": "Work is tough and stressful.",
+      "f1": 0.4,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-48",
+      "category": 2,
+      "category_name": "temporal",
+      "question": "When did Jolene do yoga at Talkeetna?",
+      "gold": "on 5 June, 2023",
+      "evidence": [
+        "D13:15"
+      ],
+      "retrieved_dia": [
+        "D13:15",
+        "D24:5",
+        "D4:12",
+        "D11:4",
+        "D28:18",
+        "D7:3",
+        "D26:11",
+        "D3:2",
+        "D7:4",
+        "D8:4"
+      ],
+      "answer": "5 June 2023",
+      "f1": 0.8571,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-48",
+      "category": 2,
+      "category_name": "temporal",
+      "question": "When did Jolene take Seraphim to the park?",
+      "gold": "Sunday before 2 March, 2023",
+      "evidence": [
+        "D8:8"
+      ],
+      "retrieved_dia": [
+        "D8:8",
+        "D2:22",
+        "D15:27",
+        "D26:11",
+        "D3:2",
+        "D15:32",
+        "D21:7",
+        "D4:6",
+        "D29:18",
+        "D7:13"
+      ],
+      "answer": "February 26, 2023",
+      "f1": 0.25,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-42",
+      "category": 2,
+      "category_name": "temporal",
+      "question": "What physical transformation did Nate undergo in April 2022?",
+      "gold": "dyed his hair purple",
+      "evidence": [
+        "D7:1",
+        "D7:3"
+      ],
+      "retrieved_dia": [
+        "D10:3",
+        "D4:2",
+        "D1:18",
+        "D7:1",
+        "D13:4",
+        "D3:5",
+        "D9:9",
+        "D28:2",
+        "D22:3",
+        "D4:10"
+      ],
+      "answer": "Dyed his hair",
+      "f1": 0.8571,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-42",
+      "category": 2,
+      "category_name": "temporal",
+      "question": "Who was the new addition to Nate's family in May 2022?",
+      "gold": "Max",
+      "evidence": [
+        "D12:3"
+      ],
+      "retrieved_dia": [
+        "D12:3",
+        "D22:1",
+        "D9:7",
+        "D11:11",
+        "D23:1",
+        "D26:7",
+        "D24:2",
+        "D18:13",
+        "D13:2",
+        "D16:12"
+      ],
+      "answer": "Max",
+      "f1": 1,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-42",
+      "category": 2,
+      "category_name": "temporal",
+      "question": "When did Joanna first watch \"Eternal Sunshine of the Spotless Mind?",
+      "gold": "2019",
+      "evidence": [
+        "D1:18"
+      ],
+      "retrieved_dia": [
+        "D28:18",
+        "D9:5",
+        "D1:18",
+        "D4:10",
+        "D27:27",
+        "D3:20",
+        "D15:6",
+        "D4:17",
+        "D1:3",
+        "D17:3"
+      ],
+      "answer": "Around January 2019",
+      "f1": 0.5,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-26",
+      "category": 2,
+      "category_name": "temporal",
+      "question": "When did Melanie make a plate in pottery class?",
+      "gold": "24 August 2023",
+      "evidence": [
+        "D14:4"
+      ],
+      "retrieved_dia": [
+        "D14:3",
+        "D5:4",
+        "D12:3",
+        "D14:4",
+        "D12:2",
+        "D17:8",
+        "D12:10",
+        "D17:12",
+        "D14:28",
+        "D8:20"
+      ],
+      "answer": "24 August 2023",
+      "f1": 1,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-50",
+      "category": 2,
+      "category_name": "temporal",
+      "question": "How long did Dave's work on the Ford Mustang take?",
+      "gold": "nearly two months",
+      "evidence": [
+        "D14:11",
+        "D20:1",
+        "D21:4"
+      ],
+      "retrieved_dia": [
+        "D21:4",
+        "D9:4",
+        "D20:1",
+        "D5:1",
+        "D14:12",
+        "D4:1",
+        "D10:16",
+        "D6:5",
+        "D14:5",
+        "D2:13"
+      ],
+      "answer": "Not mentioned",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-50",
+      "category": 2,
+      "category_name": "temporal",
+      "question": "When did Dave see Aerosmith perform live?",
+      "gold": "on the weekend before March 26, 2023",
+      "evidence": [
+        "D2:10"
+      ],
+      "retrieved_dia": [
+        "D2:14",
+        "D2:10",
+        "D7:1",
+        "D2:13",
+        "D23:10",
+        "D24:15",
+        "D7:10",
+        "D7:11",
+        "D26:8",
+        "D24:4"
+      ],
+      "answer": "Not mentioned",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-50",
+      "category": 2,
+      "category_name": "temporal",
+      "question": "How long was the car modification workshop in San Francisco?",
+      "gold": "two weeks",
+      "evidence": [
+        "D14:1",
+        "D17:1"
+      ],
+      "retrieved_dia": [
+        "D14:1",
+        "D17:1",
+        "D14:6",
+        "D13:7",
+        "D14:12",
+        "D9:4",
+        "D13:1",
+        "D29:1",
+        "D14:2",
+        "D13:2"
+      ],
+      "answer": "Not mentioned",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-47",
+      "category": 2,
+      "category_name": "temporal",
+      "question": "When did James depart for his trip to Canada?",
+      "gold": "July 11, 2022",
+      "evidence": [
+        "D16:9"
+      ],
+      "retrieved_dia": [
+        "D6:5",
+        "D30:7",
+        "D25:11",
+        "D28:24",
+        "D24:3",
+        "D23:1",
+        "D31:11",
+        "D31:1",
+        "D30:1",
+        "D17:15"
+      ],
+      "answer": "Not mentioned",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-42",
+      "category": 2,
+      "category_name": "temporal",
+      "question": "When did Nate take time off to chill with his pets?",
+      "gold": "The weekend of 22August, 2022.",
+      "evidence": [
+        "D19:9"
+      ],
+      "retrieved_dia": [
+        "D19:9",
+        "D23:10",
+        "D19:11",
+        "D8:11",
+        "D23:5",
+        "D11:6",
+        "D25:4",
+        "D23:22",
+        "D5:10",
+        "D27:17"
+      ],
+      "answer": "The weekend of 22 August 2022",
+      "f1": 0.7273,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-50",
+      "category": 2,
+      "category_name": "temporal",
+      "question": "When did Calvin's place get flooded in Tokyo?",
+      "gold": "On a week before 16 May, 2023",
+      "evidence": [
+        "D6:3"
+      ],
+      "retrieved_dia": [
+        "D6:3",
+        "D9:14",
+        "D14:5",
+        "D25:13",
+        "D24:20",
+        "D24:17",
+        "D3:3",
+        "D27:2",
+        "D24:14",
+        "D3:6"
+      ],
+      "answer": "Not mentioned",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-43",
+      "category": 2,
+      "category_name": "temporal",
+      "question": "When did Tim start playing the violin?",
+      "gold": "August 2023",
+      "evidence": [
+        "D21:13"
+      ],
+      "retrieved_dia": [
+        "D21:12",
+        "D6:13",
+        "D7:11",
+        "D23:9",
+        "D16:12",
+        "D21:11",
+        "D26:1",
+        "D7:13",
+        "D15:29",
+        "D26:4"
+      ],
+      "answer": "Not mentioned",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-26",
+      "category": 2,
+      "category_name": "temporal",
+      "question": "When did Caroline attend a pride parade in August?",
+      "gold": "The Friday before 14 August 2023",
+      "evidence": [
+        "D11:4"
+      ],
+      "retrieved_dia": [
+        "D13:1",
+        "D11:4",
+        "D10:7",
+        "D8:17",
+        "D5:1",
+        "D14:23",
+        "D5:2",
+        "D14:2",
+        "D12:10",
+        "D12:2"
+      ],
+      "answer": "August 11, 2023",
+      "f1": 0.4444,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-49",
+      "category": 2,
+      "category_name": "temporal",
+      "question": "When did Evan go to Jasper with his family?",
+      "gold": "weekend before May 24, 2023",
+      "evidence": [
+        "D2:1"
+      ],
+      "retrieved_dia": [
+        "D2:1",
+        "D1:7",
+        "D21:17",
+        "D11:2",
+        "D17:5",
+        "D1:5",
+        "D25:14",
+        "D19:5",
+        "D25:18",
+        "D9:5"
+      ],
+      "answer": "Last weekend (May 20–21, 2023)",
+      "f1": 0.6,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-50",
+      "category": 2,
+      "category_name": "temporal",
+      "question": "Which city was Calvin visiting in August 2023?",
+      "gold": "Miami",
+      "evidence": [
+        "D16:6"
+      ],
+      "retrieved_dia": [
+        "D3:15",
+        "D24:12",
+        "D30:5",
+        "D30:1",
+        "D24:14",
+        "D16:14",
+        "D15:10",
+        "D2:9",
+        "D15:6",
+        "D27:7"
+      ],
+      "answer": "Not mentioned",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-49",
+      "category": 2,
+      "category_name": "temporal",
+      "question": "How long did Evan and his partner date before getting married?",
+      "gold": "four months",
+      "evidence": [
+        "D5:1",
+        "D21:1"
+      ],
+      "retrieved_dia": [
+        "D21:4",
+        "D25:3",
+        "D21:2",
+        "D21:19",
+        "D22:4",
+        "D21:18",
+        "D17:5",
+        "D24:9",
+        "D12:3",
+        "D22:1"
+      ],
+      "answer": "Not mentioned",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-44",
+      "category": 2,
+      "category_name": "temporal",
+      "question": "Did Andrew have a pet dog during March 2023?",
+      "gold": "No",
+      "evidence": [
+        "D2:8"
+      ],
+      "retrieved_dia": [
+        "D14:14",
+        "D6:3",
+        "D26:2",
+        "D27:5",
+        "D19:3",
+        "D12:10",
+        "D13:8",
+        "D6:2",
+        "D16:5",
+        "D11:3"
+      ],
+      "answer": "Not mentioned",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-48",
+      "category": 2,
+      "category_name": "temporal",
+      "question": "Which pet did Jolene adopt first - Susie or Seraphim?",
+      "gold": "Susie",
+      "evidence": [
+        "D2:24",
+        "D2:28",
+        "D16:6"
+      ],
+      "retrieved_dia": [
+        "D2:22",
+        "D28:25",
+        "D3:2",
+        "D16:4",
+        "D8:8",
+        "D16:5",
+        "D16:6",
+        "D14:4",
+        "D5:11",
+        "D28:28"
+      ],
+      "answer": "Susie",
+      "f1": 1,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-49",
+      "category": 2,
+      "category_name": "temporal",
+      "question": "When will Evan and his partner have their honeymoon in Canada?",
+      "gold": "February 2024",
+      "evidence": [
+        "D23:23"
+      ],
+      "retrieved_dia": [
+        "D23:23",
+        "D23:1",
+        "D21:17",
+        "D18:3",
+        "D23:9",
+        "D2:7",
+        "D25:2",
+        "D6:2",
+        "D23:26",
+        "D11:6"
+      ],
+      "answer": "February 2024",
+      "f1": 1,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-49",
+      "category": 2,
+      "category_name": "temporal",
+      "question": "When did Evan's son fall off his bike?",
+      "gold": "Thursday before December 17, 2023.",
+      "evidence": [
+        "D20:3"
+      ],
+      "retrieved_dia": [
+        "D20:3",
+        "D1:7",
+        "D7:1",
+        "D17:4",
+        "D21:17",
+        "D17:5",
+        "D1:5",
+        "D16:13",
+        "D25:14",
+        "D8:14"
+      ],
+      "answer": "12 December 2023",
+      "f1": 0.5,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-49",
+      "category": 2,
+      "category_name": "temporal",
+      "question": "When did Evan and Sam decide to paint together?",
+      "gold": "Saturday after 11 September, 2023.",
+      "evidence": [
+        "D10:12",
+        "D10:13",
+        "D10:14"
+      ],
+      "retrieved_dia": [
+        "D8:13",
+        "D1:7",
+        "D11:11",
+        "D8:14",
+        "D13:2",
+        "D10:11",
+        "D21:17",
+        "D1:5",
+        "D21:15",
+        "D11:8"
+      ],
+      "answer": "Not mentioned",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-44",
+      "category": 2,
+      "category_name": "temporal",
+      "question": "When did Audrey get into an accident in the park?",
+      "gold": "between October 19 and 24, 2023",
+      "evidence": [
+        "D25:2"
+      ],
+      "retrieved_dia": [
+        "D25:2",
+        "D19:2",
+        "D12:10",
+        "D19:3",
+        "D11:3",
+        "D27:1",
+        "D21:9",
+        "D10:12",
+        "D4:21",
+        "D3:16"
+      ],
+      "answer": "Last week (around 17 October 2023)",
+      "f1": 0.3636,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-26",
+      "category": 2,
+      "category_name": "temporal",
+      "question": "When did Caroline give a speech at a school?",
+      "gold": "The week before 9 June 2023",
+      "evidence": [
+        "D3:1"
+      ],
+      "retrieved_dia": [
+        "D3:11",
+        "D13:1",
+        "D3:1",
+        "D3:10",
+        "D18:1",
+        "D14:2",
+        "D12:10",
+        "D12:2",
+        "D3:22",
+        "D2:3"
+      ],
+      "answer": "The week before 9 June 2023",
+      "f1": 1,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-43",
+      "category": 2,
+      "category_name": "temporal",
+      "question": "Which city was John in before traveling to Chicago?",
+      "gold": "Seattle",
+      "evidence": [
+        "D3:19",
+        "D5:2",
+        "D6:1",
+        "D6:3"
+      ],
+      "retrieved_dia": [
+        "D6:3",
+        "D6:4",
+        "D27:39",
+        "D10:1",
+        "D27:38",
+        "D21:16",
+        "D16:14",
+        "D12:6",
+        "D10:10",
+        "D6:13"
+      ],
+      "answer": "Not mentioned",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-48",
+      "category": 3,
+      "category_name": "open-domain",
+      "question": "Which US state did Jolene visit during her internship?",
+      "gold": "Alaska",
+      "evidence": [
+        "D13:15"
+      ],
+      "retrieved_dia": [
+        "D23:4",
+        "D23:3",
+        "D15:3",
+        "D13:12",
+        "D29:5",
+        "D21:8",
+        "D16:5",
+        "D1:3",
+        "D22:13",
+        "D11:9"
+      ],
+      "answer": "Not mentioned",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-43",
+      "category": 3,
+      "category_name": "open-domain",
+      "question": "Who is Anthony?",
+      "gold": "likely John's friend, colleague or family",
+      "evidence": [
+        "D4:8"
+      ],
+      "retrieved_dia": [
+        "D4:8",
+        "D15:23",
+        "D5:9",
+        "D27:1",
+        "D26:17",
+        "D26:15",
+        "D26:8",
+        "D22:2",
+        "D22:1",
+        "D15:24"
+      ],
+      "answer": "John's friend who went with him to the charity Harry Potter trivia event",
+      "f1": 0.2222,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-48",
+      "category": 3,
+      "category_name": "open-domain",
+      "question": "Does Deborah live close to the beach or the mountains?",
+      "gold": "beach",
+      "evidence": [
+        "D10:17"
+      ],
+      "retrieved_dia": [
+        "D19:5",
+        "D12:5",
+        "D3:8",
+        "D2:1",
+        "D30:4",
+        "D4:7",
+        "D28:15",
+        "D28:11",
+        "D19:17",
+        "D4:32"
+      ],
+      "answer": "Close to the beach.",
+      "f1": 0.5,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-49",
+      "category": 3,
+      "category_name": "open-domain",
+      "question": "How might Evan and Sam's experiences with health and lifestyle changes influence their approach to stress and challenges?",
+      "gold": "Their experiences likely lead them to view challenges as opportunities for growth and change. They both have embraced healthier lifestyles, indicating a proactive approach to managing stress and challenges.",
+      "evidence": [
+        "D9:1 D4:4 D4:6"
+      ],
+      "retrieved_dia": [
+        "D2:7",
+        "D4:4",
+        "D3:1",
+        "D10:3",
+        "D8:2",
+        "D3:7",
+        "D18:1",
+        "D5:4",
+        "D22:1",
+        "D14:1"
+      ],
+      "answer": "They may treat challenges as wake-up calls and respond with small sustainable changes and perseverance.",
+      "f1": 0.2051,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-42",
+      "category": 3,
+      "category_name": "open-domain",
+      "question": "What Console does Nate own?",
+      "gold": "A Nintendo Switch; since the game \"Xenoblade 2\" is made for this console.",
+      "evidence": [
+        "D27:23"
+      ],
+      "retrieved_dia": [
+        "D15:3",
+        "D27:9",
+        "D2:4",
+        "D22:21",
+        "D16:5",
+        "D25:10",
+        "D14:7",
+        "D27:29",
+        "D24:9",
+        "D16:10"
+      ],
+      "answer": "Not mentioned",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-43",
+      "category": 3,
+      "category_name": "open-domain",
+      "question": "What is a prominent charity organization that John might want to work with and why?",
+      "gold": "Good Sports, because they work with Nike, Gatorade, and Under Armour and they aim toprovide youth sports opportunities for kids ages 3-18 in high-need communities.",
+      "evidence": [
+        "D3:13",
+        "D3:15",
+        "D6:15"
+      ],
+      "retrieved_dia": [
+        "D11:19",
+        "D16:12",
+        "D6:15",
+        "D26:21",
+        "D6:18",
+        "D6:16",
+        "D19:8",
+        "D21:1",
+        "D19:9",
+        "D12:26"
+      ],
+      "answer": "Not mentioned",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-50",
+      "category": 3,
+      "category_name": "open-domain",
+      "question": "Based on the conversation, did Calvin and Dave have a meeting in Boston between August and November 2023? Answer in yes or no.",
+      "gold": "No",
+      "evidence": [],
+      "retrieved_dia": [
+        "D21:2",
+        "D30:20",
+        "D21:1",
+        "D30:4",
+        "D30:2",
+        "D14:5",
+        "D26:1",
+        "D30:3",
+        "D15:4",
+        "D2:13"
+      ],
+      "answer": "No",
+      "f1": 1,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-26",
+      "category": 3,
+      "category_name": "open-domain",
+      "question": "Would Caroline be considered religious?",
+      "gold": "Somewhat, but not extremely religious",
+      "evidence": [
+        "D14:19",
+        "D12:1"
+      ],
+      "retrieved_dia": [
+        "D12:1",
+        "D18:7",
+        "D19:13",
+        "D19:10",
+        "D19:8",
+        "D19:6",
+        "D19:4",
+        "D19:2",
+        "D18:23",
+        "D18:17"
+      ],
+      "answer": "Not mentioned",
+      "f1": 0.2857,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-42",
+      "category": 3,
+      "category_name": "open-domain",
+      "question": "What alternative career might Nate consider after gaming?",
+      "gold": "an animalkeeper at a localzoo and workingwith turtles; as heknows a great dealabout turtles andhow to care for them,and he enjoys it.",
+      "evidence": [
+        "D5:8",
+        "D19:3",
+        "D25:19",
+        "D28:25"
+      ],
+      "retrieved_dia": [
+        "D9:9",
+        "D28:5",
+        "D19:5",
+        "D16:2",
+        "D22:18",
+        "D10:3",
+        "D12:8",
+        "D21:10",
+        "D9:3",
+        "D4:12"
+      ],
+      "answer": "Not mentioned",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-47",
+      "category": 3,
+      "category_name": "open-domain",
+      "question": "What is the board game where you have to find the imposter that John mentions to James?",
+      "gold": "Mafia",
+      "evidence": [
+        "D8:36"
+      ],
+      "retrieved_dia": [
+        "D20:11",
+        "D24:1",
+        "D24:2",
+        "D20:10",
+        "D8:30",
+        "D11:15",
+        "D11:14",
+        "D24:3",
+        "D1:15",
+        "D15:7"
+      ],
+      "answer": "Not mentioned",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-49",
+      "category": 3,
+      "category_name": "open-domain",
+      "question": "What role does nature and the outdoors play in Evan and Sam's mental well-being?",
+      "gold": "Nature and outdoor activities seem to be significant stress relievers and sources of joy for both Evan and Sam. These activities likely contribute positively to their mental well-being.",
+      "evidence": [
+        "D22:1 D22:2 D9:10 D9:11"
+      ],
+      "retrieved_dia": [
+        "D4:4",
+        "D8:22",
+        "D25:13",
+        "D15:12",
+        "D14:2",
+        "D8:19",
+        "D25:3",
+        "D11:2",
+        "D6:15",
+        "D15:10"
+      ],
+      "answer": "It conveys peacefulness and rejuvenates them.",
+      "f1": 0,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-49",
+      "category": 3,
+      "category_name": "open-domain",
+      "question": "Which US state was Sam travelling in during October 2023?",
+      "gold": "California",
+      "evidence": [
+        "D13:14"
+      ],
+      "retrieved_dia": [
+        "D17:2",
+        "D20:15",
+        "D11:14",
+        "D25:8",
+        "D14:1",
+        "D16:10",
+        "D24:9",
+        "D21:20",
+        "D24:10",
+        "D16:20"
+      ],
+      "answer": "Not mentioned",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-26",
+      "category": 3,
+      "category_name": "open-domain",
+      "question": "Would Melanie be considered a member of the LGBTQ community?",
+      "gold": "Likely no, she does not refer to herself as part of it",
+      "evidence": [],
+      "retrieved_dia": [
+        "D15:3",
+        "D9:2",
+        "D3:1",
+        "D14:34",
+        "D5:2",
+        "D3:2",
+        "D16:5",
+        "D11:8",
+        "D10:3",
+        "D7:1"
+      ],
+      "answer": "Not mentioned",
+      "f1": 0.1429,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-44",
+      "category": 3,
+      "category_name": "open-domain",
+      "question": "Which meat does Audrey prefer eating more than others?",
+      "gold": "chicken",
+      "evidence": [
+        "D10:13",
+        "D10:23"
+      ],
+      "retrieved_dia": [
+        "D8:6",
+        "D11:3",
+        "D19:12",
+        "D23:12",
+        "D24:2",
+        "D13:4",
+        "D25:7",
+        "D21:9",
+        "D19:7",
+        "D13:11"
+      ],
+      "answer": "Not mentioned",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-42",
+      "category": 3,
+      "category_name": "open-domain",
+      "question": "What state did Nate visit?",
+      "gold": "Florida",
+      "evidence": [
+        "D29:6"
+      ],
+      "retrieved_dia": [
+        "D10:3",
+        "D4:2",
+        "D3:13",
+        "D7:1",
+        "D13:4",
+        "D3:5",
+        "D28:2",
+        "D22:3",
+        "D4:10",
+        "D17:3"
+      ],
+      "answer": "Not mentioned",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-47",
+      "category": 3,
+      "category_name": "open-domain",
+      "question": "Was James feeling lonely before meeting Samantha?",
+      "gold": "Most likely yes, because he mentioned that the only creatures that gave him joy are dogs and he was actively trying to date.",
+      "evidence": [
+        "D9:16"
+      ],
+      "retrieved_dia": [
+        "D16:4",
+        "D6:2",
+        "D21:14",
+        "D28:3",
+        "D25:8",
+        "D17:2",
+        "D14:15",
+        "D6:6",
+        "D2:7",
+        "D1:18"
+      ],
+      "answer": "Not mentioned",
+      "f1": 0.087,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-43",
+      "category": 3,
+      "category_name": "open-domain",
+      "question": "What kind of yoga for building core strength might John benefit from?",
+      "gold": "Hatha Yoga",
+      "evidence": [
+        "D20:2"
+      ],
+      "retrieved_dia": [
+        "D22:8",
+        "D8:10",
+        "D8:8",
+        "D20:10",
+        "D20:4",
+        "D20:2",
+        "D20:7",
+        "D11:18",
+        "D4:4",
+        "D1:15"
+      ],
+      "answer": "Not mentioned",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-49",
+      "category": 3,
+      "category_name": "open-domain",
+      "question": "Does Evan live close to a beach or mountains?",
+      "gold": "beach",
+      "evidence": [
+        "D16:16",
+        "D16:18",
+        "D16:20"
+      ],
+      "retrieved_dia": [
+        "D22:2",
+        "D25:3",
+        "D24:22",
+        "D25:6",
+        "D24:21",
+        "D20:17",
+        "D16:20",
+        "D16:18",
+        "D16:10",
+        "D9:10"
+      ],
+      "answer": "Close to a beach.",
+      "f1": 0.5,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-44",
+      "category": 3,
+      "category_name": "open-domain",
+      "question": "What can Andrew potentially do to improve his stress and accomodate his living situation with his dogs?",
+      "gold": "Change to a hybrid or remote job so he can move away from the city to the suburbs to have a larger living space and be closer to nature.",
+      "evidence": [
+        "D12:3",
+        "D18:1",
+        "D21:5"
+      ],
+      "retrieved_dia": [
+        "D22:1",
+        "D23:18",
+        "D27:9",
+        "D18:2",
+        "D23:23",
+        "D3:7",
+        "D1:8",
+        "D10:16",
+        "D23:21",
+        "D15:1"
+      ],
+      "answer": "Cook and take his dogs to nearby parks or hikes",
+      "f1": 0.1212,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-50",
+      "category": 3,
+      "category_name": "open-domain",
+      "question": "Does Calvin love music tours?",
+      "gold": "yes",
+      "evidence": [
+        "D18:7",
+        "D16:2",
+        "D7:1"
+      ],
+      "retrieved_dia": [
+        "D30:5",
+        "D2:8",
+        "D23:11",
+        "D18:10",
+        "D7:4",
+        "D21:12",
+        "D11:7",
+        "D11:4",
+        "D23:6",
+        "D19:4"
+      ],
+      "answer": "Not mentioned",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-26",
+      "category": 3,
+      "category_name": "open-domain",
+      "question": "Would Caroline pursue writing as a career option?",
+      "gold": "LIkely no; though she likes reading, she wants to be a counselor",
+      "evidence": [
+        "D7:5",
+        "D7:9"
+      ],
+      "retrieved_dia": [
+        "D7:7",
+        "D1:9",
+        "D7:8",
+        "D4:14",
+        "D18:7",
+        "D4:11",
+        "D13:1",
+        "D19:2",
+        "D13:16",
+        "D2:13"
+      ],
+      "answer": "Not mentioned",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-47",
+      "category": 3,
+      "category_name": "open-domain",
+      "question": "Are John and James fans of the same football team?",
+      "gold": "No, James is a Liverpool fan and John is a Manchester City fan.",
+      "evidence": [
+        "D13:12",
+        "D13:15"
+      ],
+      "retrieved_dia": [
+        "D6:1",
+        "D2:2",
+        "D30:14",
+        "D27:13",
+        "D13:12",
+        "D13:10",
+        "D13:9",
+        "D13:8",
+        "D4:13",
+        "D4:12"
+      ],
+      "answer": "Not mentioned",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-43",
+      "category": 3,
+      "category_name": "open-domain",
+      "question": "What would be a good hobby related to his travel dreams for Tim to pick up?",
+      "gold": "Writing a travel blog.",
+      "evidence": [
+        "D4:1",
+        "D6:6",
+        "D15:3",
+        "D27:37"
+      ],
+      "retrieved_dia": [
+        "D2:4",
+        "D21:9",
+        "D26:12",
+        "D9:1",
+        "D12:8",
+        "D11:10",
+        "D9:6",
+        "D7:7",
+        "D9:2",
+        "D2:2"
+      ],
+      "answer": "Learning about history and architecture",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-48",
+      "category": 3,
+      "category_name": "open-domain",
+      "question": "What card game is Deborah talking about?",
+      "gold": "Exploding Kittens",
+      "evidence": [
+        "D27:12"
+      ],
+      "retrieved_dia": [
+        "D27:12",
+        "D10:17",
+        "D19:9",
+        "D14:14",
+        "D19:7",
+        "D24:9",
+        "D2:26",
+        "D20:1",
+        "D19:12",
+        "D12:6"
+      ],
+      "answer": "Not mentioned",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-50",
+      "category": 3,
+      "category_name": "open-domain",
+      "question": "Does Calvin wish to become more popular?",
+      "gold": "Yes; he want's to grow his fanbase",
+      "evidence": [
+        "D12:11",
+        "D27:1"
+      ],
+      "retrieved_dia": [
+        "D25:31",
+        "D4:13",
+        "D3:15",
+        "D19:3",
+        "D7:4",
+        "D30:5",
+        "D21:12",
+        "D11:7",
+        "D25:30",
+        "D24:17"
+      ],
+      "answer": "Not mentioned",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-50",
+      "category": 4,
+      "category_name": "single-hop",
+      "question": "How long did Calvin plan to stay in Japan?",
+      "gold": "A few months",
+      "evidence": [
+        "D1:15"
+      ],
+      "retrieved_dia": [
+        "D1:14",
+        "D14:5",
+        "D9:4",
+        "D10:4",
+        "D1:12",
+        "D20:4",
+        "D21:2",
+        "D12:11",
+        "D10:12",
+        "D3:10"
+      ],
+      "answer": "Not mentioned",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-26",
+      "category": 4,
+      "category_name": "single-hop",
+      "question": "What was Melanie's favorite book from her childhood?",
+      "gold": "\"Charlotte's Web\"",
+      "evidence": [
+        "D6:10"
+      ],
+      "retrieved_dia": [
+        "D6:9",
+        "D7:10",
+        "D8:15",
+        "D14:30",
+        "D6:8",
+        "D7:8",
+        "D17:10",
+        "D7:9",
+        "D19:8",
+        "D17:12"
+      ],
+      "answer": "Not mentioned",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-42",
+      "category": 4,
+      "category_name": "single-hop",
+      "question": "What type of diet do Nate's turtles have?",
+      "gold": "combination of vegetables, fruits, and insects",
+      "evidence": [
+        "D25:19"
+      ],
+      "retrieved_dia": [
+        "D1:12",
+        "D25:20",
+        "D20:11",
+        "D27:8",
+        "D22:4",
+        "D25:19",
+        "D26:10",
+        "D23:12",
+        "D14:7",
+        "D29:6"
+      ],
+      "answer": "Varied diet of vegetables, fruits, and insects",
+      "f1": 0.7273,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-48",
+      "category": 4,
+      "category_name": "single-hop",
+      "question": "What is special about the bench at the park near Deborah's house?",
+      "gold": "It holds special memories of conversations with her mom",
+      "evidence": [
+        "D19:18"
+      ],
+      "retrieved_dia": [
+        "D19:17",
+        "D1:7",
+        "D19:18",
+        "D1:6",
+        "D29:5",
+        "D7:18",
+        "D4:32",
+        "D23:4",
+        "D4:34",
+        "D29:7"
+      ],
+      "answer": "It holds special meaning to Deborah.",
+      "f1": 0.4,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-47",
+      "category": 4,
+      "category_name": "single-hop",
+      "question": "What type of beer does John not like?",
+      "gold": "dark beer",
+      "evidence": [
+        "D21:16"
+      ],
+      "retrieved_dia": [
+        "D9:11",
+        "D8:24",
+        "D23:3",
+        "D3:18",
+        "D5:3",
+        "D21:16",
+        "D14:22",
+        "D8:26",
+        "D7:14",
+        "D28:9"
+      ],
+      "answer": "Dark beer",
+      "f1": 1,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-41",
+      "category": 4,
+      "category_name": "single-hop",
+      "question": "What is John's main focus in local politics?",
+      "gold": "Improving education and infrastructure",
+      "evidence": [
+        "D1:8"
+      ],
+      "retrieved_dia": [
+        "D1:8",
+        "D4:13",
+        "D4:12",
+        "D1:6",
+        "D6:3",
+        "D1:13",
+        "D12:4",
+        "D10:13",
+        "D14:15",
+        "D7:6"
+      ],
+      "answer": "Improving education and infrastructure",
+      "f1": 1,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-44",
+      "category": 4,
+      "category_name": "single-hop",
+      "question": "How long did the trail hike that Audrey went on with her pups take?",
+      "gold": "Two hours",
+      "evidence": [
+        "D14:8"
+      ],
+      "retrieved_dia": [
+        "D14:7",
+        "D2:4",
+        "D16:1",
+        "D4:1",
+        "D12:5",
+        "D14:27",
+        "D6:1",
+        "D12:13",
+        "D19:2",
+        "D11:7"
+      ],
+      "answer": "Not mentioned",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-26",
+      "category": 4,
+      "category_name": "single-hop",
+      "question": "How did Melanie feel about her family supporting her?",
+      "gold": "She appreciated them a lot",
+      "evidence": [
+        "D18:13"
+      ],
+      "retrieved_dia": [
+        "D15:4",
+        "D4:13",
+        "D7:11",
+        "D16:15",
+        "D11:5",
+        "D8:22",
+        "D8:20",
+        "D17:12",
+        "D18:5",
+        "D11:12"
+      ],
+      "answer": "Very thankful; they mean the world to her.",
+      "f1": 0,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-49",
+      "category": 4,
+      "category_name": "single-hop",
+      "question": "What movie did Sam watch that motivated him to keep up with his routine?",
+      "gold": "The Godfather",
+      "evidence": [
+        "D24:18"
+      ],
+      "retrieved_dia": [
+        "D24:18",
+        "D7:1",
+        "D2:9",
+        "D6:12",
+        "D16:2",
+        "D15:1",
+        "D16:6",
+        "D5:1",
+        "D6:5",
+        "D5:14"
+      ],
+      "answer": "The Godfather",
+      "f1": 1,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-42",
+      "category": 4,
+      "category_name": "single-hop",
+      "question": "What inspires Joanna to create drawings of her characters?",
+      "gold": "visuals to help bring the characters alive in her head so she can write better",
+      "evidence": [
+        "D25:8"
+      ],
+      "retrieved_dia": [
+        "D25:7",
+        "D2:27",
+        "D9:9",
+        "D28:8",
+        "D25:9",
+        "D11:11",
+        "D11:14",
+        "D27:32",
+        "D21:12",
+        "D25:8"
+      ],
+      "answer": "To bring her characters alive in her head so she can write better",
+      "f1": 0.8889,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-49",
+      "category": 4,
+      "category_name": "single-hop",
+      "question": "How did Sam suggest Evan view the setback with his broken Prius?",
+      "gold": "As a chance to explore other ways of staying active and traveling",
+      "evidence": [
+        "D18:5"
+      ],
+      "retrieved_dia": [
+        "D24:16",
+        "D11:2",
+        "D17:5",
+        "D6:16",
+        "D7:5",
+        "D18:3",
+        "D18:4",
+        "D25:5",
+        "D25:3",
+        "D15:9"
+      ],
+      "answer": "As leading to new opportunities.",
+      "f1": 0.2667,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-49",
+      "category": 4,
+      "category_name": "single-hop",
+      "question": "What does the smartwatch help Evan with?",
+      "gold": "tracks progress and serves as a constant reminder to keep going",
+      "evidence": [
+        "D5:9"
+      ],
+      "retrieved_dia": [
+        "D25:6",
+        "D25:3",
+        "D22:19",
+        "D17:7",
+        "D6:15",
+        "D21:20",
+        "D24:2",
+        "D9:1",
+        "D25:19",
+        "D25:5"
+      ],
+      "answer": "Not mentioned",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-42",
+      "category": 4,
+      "category_name": "single-hop",
+      "question": "Why did Nate choose the hair color he did?",
+      "gold": "Bright and bold - like him",
+      "evidence": [
+        "D7:5"
+      ],
+      "retrieved_dia": [
+        "D7:4",
+        "D7:1",
+        "D14:5",
+        "D29:11",
+        "D21:7",
+        "D19:13",
+        "D5:5",
+        "D19:4",
+        "D29:10",
+        "D28:1"
+      ],
+      "answer": "Not mentioned",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-43",
+      "category": 4,
+      "category_name": "single-hop",
+      "question": "What does John write on the whiteboard to help him stay motivated?",
+      "gold": "motivational quotes and strategies",
+      "evidence": [
+        "D15:14"
+      ],
+      "retrieved_dia": [
+        "D15:14",
+        "D15:13",
+        "D19:9",
+        "D15:16",
+        "D18:6",
+        "D15:15",
+        "D24:8",
+        "D27:29",
+        "D4:2",
+        "D13:22"
+      ],
+      "answer": "Motivational quotes and strategies",
+      "f1": 1,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-26",
+      "category": 4,
+      "category_name": "single-hop",
+      "question": "What did Mel and her kids make during the pottery workshop?",
+      "gold": "pots",
+      "evidence": [
+        "D8:2"
+      ],
+      "retrieved_dia": [
+        "D8:2",
+        "D8:5",
+        "D16:9",
+        "D17:12",
+        "D15:4",
+        "D5:4",
+        "D8:20",
+        "D16:4",
+        "D18:14",
+        "D4:13"
+      ],
+      "answer": "Their own pots",
+      "f1": 0.5,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-49",
+      "category": 4,
+      "category_name": "single-hop",
+      "question": "According to Sam, what is more important than perfection?",
+      "gold": "progress",
+      "evidence": [
+        "D6:6"
+      ],
+      "retrieved_dia": [
+        "D6:6",
+        "D11:12",
+        "D7:6",
+        "D4:13",
+        "D24:9",
+        "D17:2",
+        "D17:3",
+        "D6:7",
+        "D17:7",
+        "D24:7"
+      ],
+      "answer": "Progress",
+      "f1": 1,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-50",
+      "category": 4,
+      "category_name": "single-hop",
+      "question": "What is Dave's way to share his passion with others?",
+      "gold": "Through a blog on car mods",
+      "evidence": [
+        "D28:8"
+      ],
+      "retrieved_dia": [
+        "D28:8",
+        "D28:9",
+        "D11:3",
+        "D12:7",
+        "D13:4",
+        "D22:5",
+        "D5:3",
+        "D28:12",
+        "D15:2",
+        "D8:9"
+      ],
+      "answer": "A blog on car mods",
+      "f1": 0.8,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-43",
+      "category": 4,
+      "category_name": "single-hop",
+      "question": "How was John's experience in New York City?",
+      "gold": "Amazing",
+      "evidence": [
+        "D9:8"
+      ],
+      "retrieved_dia": [
+        "D9:6",
+        "D11:7",
+        "D9:8",
+        "D20:1",
+        "D14:17",
+        "D6:3",
+        "D9:5",
+        "D26:23",
+        "D19:17",
+        "D13:1"
+      ],
+      "answer": "Amazing — exploring the city and trying all the restaurants was awesome; a must-visit.",
+      "f1": 0.1818,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-41",
+      "category": 4,
+      "category_name": "single-hop",
+      "question": "What did John take away from visiting the veteran's hospital?",
+      "gold": "appreciation for giving back",
+      "evidence": [
+        "D24:1"
+      ],
+      "retrieved_dia": [
+        "D24:1",
+        "D27:14",
+        "D19:7",
+        "D15:2",
+        "D13:29",
+        "D18:13",
+        "D15:12",
+        "D8:1",
+        "D2:23",
+        "D27:12"
+      ],
+      "answer": "Appreciation for what we have and the need to give back",
+      "f1": 0.6154,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-49",
+      "category": 4,
+      "category_name": "single-hop",
+      "question": "What does Evan mention about his progress at the gym to Sam?",
+      "gold": "gaining strength",
+      "evidence": [
+        "D14:8"
+      ],
+      "retrieved_dia": [
+        "D6:14",
+        "D14:8",
+        "D25:3",
+        "D4:4",
+        "D4:15",
+        "D12:6",
+        "D4:2",
+        "D12:10",
+        "D13:3",
+        "D14:3"
+      ],
+      "answer": "He was just at the gym yesterday and is gaining strength.",
+      "f1": 0.3636,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-42",
+      "category": 4,
+      "category_name": "single-hop",
+      "question": "How did Joanna describe the classic movie he watched?",
+      "gold": "gripping with great actors",
+      "evidence": [
+        "D23:18"
+      ],
+      "retrieved_dia": [
+        "D23:18",
+        "D22:7",
+        "D1:18",
+        "D10:1",
+        "D26:2",
+        "D21:14",
+        "D20:3",
+        "D20:1",
+        "D17:14",
+        "D28:2"
+      ],
+      "answer": "Awesome, with a gripping story and great actors",
+      "f1": 0.8,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-41",
+      "category": 4,
+      "category_name": "single-hop",
+      "question": "What did the donations help John's community acquire on 16 August, 2023?",
+      "gold": "a brand new fire truck",
+      "evidence": [
+        "D32:11"
+      ],
+      "retrieved_dia": [
+        "D32:6",
+        "D32:11",
+        "D32:1",
+        "D27:14",
+        "D15:12",
+        "D29:3",
+        "D2:23",
+        "D6:4",
+        "D6:2",
+        "D6:1"
+      ],
+      "answer": "Brand new fire truck",
+      "f1": 1,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-50",
+      "category": 4,
+      "category_name": "single-hop",
+      "question": "What does Dave do when he feels his creativity is frozen?",
+      "gold": "immerse himself in something he loves",
+      "evidence": [
+        "D5:11"
+      ],
+      "retrieved_dia": [
+        "D30:5",
+        "D5:10",
+        "D28:13",
+        "D28:33",
+        "D30:12",
+        "D9:17",
+        "D7:4",
+        "D4:14",
+        "D5:8",
+        "D23:11"
+      ],
+      "answer": "Not mentioned",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    },
+    {
+      "sample_id": "conv-42",
+      "category": 4,
+      "category_name": "single-hop",
+      "question": "What new content is Nate creating for YouTube?",
+      "gold": "Gaming videos",
+      "evidence": [
+        "D28:13"
+      ],
+      "retrieved_dia": [
+        "D28:13",
+        "D22:4",
+        "D3:3",
+        "D27:10",
+        "D28:23",
+        "D19:3",
+        "D4:11",
+        "D9:13",
+        "D7:4",
+        "D3:5"
+      ],
+      "answer": "Gaming content",
+      "f1": 0.5,
+      "judge_raw": "CORRECT",
+      "judge_verdict": "CORRECT",
+      "judge_correct": 1,
+      "error": null
+    },
+    {
+      "sample_id": "conv-49",
+      "category": 4,
+      "category_name": "single-hop",
+      "question": "What suggestion did Sam give to Evan to help with his knee issue?",
+      "gold": "Consider low-impact exercises or physical therapy",
+      "evidence": [
+        "D9:5"
+      ],
+      "retrieved_dia": [
+        "D22:19",
+        "D24:16",
+        "D11:2",
+        "D21:20",
+        "D6:16",
+        "D21:15",
+        "D5:3",
+        "D25:1",
+        "D2:11",
+        "D18:3"
+      ],
+      "answer": "Not mentioned",
+      "f1": 0,
+      "judge_raw": "WRONG",
+      "judge_verdict": "WRONG",
+      "judge_correct": 0,
+      "error": null
+    }
+  ]
+}

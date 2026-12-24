@@ -51,6 +51,7 @@ See [CHANGELOG.md](./CHANGELOG.md) for details.
 ```
 agent-memory-plugin/
 ├── .github/workflows/test.yml   CI: npm ci + build + tests (Ubuntu & Windows, Node 22 & 24)
+├── bench/locomo/          LoCoMo benchmark scripts + trial-run results (dataset not committed)
 ├── dist/                  prebuilt JS (CLI + MCP server + core, compiled from v0.3) — runs on Node ≥18
 ├── package.json           npm package metadata + `agent-memory-plugin` bin (also usable via npx github:…)
 ├── tsconfig.build.json    build config for dist/
@@ -302,6 +303,20 @@ OpenCode plugin options (object form in `opencode.json`):
 
 - `directory`: global memory root (overrides env / defaults).
 - `project_root`: `workspace` (default — `<session dir>/.opencode/memory` or `.agent-memory`, one dir = one project) or `canonical` (git/repo root; worktrees and subdirectories share one memory).
+
+## Benchmark — LoCoMo (trial run, 2026-12-24)
+
+A first trial on [LoCoMo](https://github.com/snap-research/locomo) (10 conversations; 1,540 scored questions, categories 1–4 — adversarial questions excluded per the Mem0 convention). Every dialogue turn is saved as one memory via `memory_save`; retrieval is `memory_search` (no embeddings, no LLM extraction); QA uses a 100-question stratified sample answered by `opencode-go/deepseek-v4.1-flash` and scored with the official token F1 and a binary LLM judge.
+
+| Retrieval (full scored set, 1,536 questions with evidence) | Recall@10 | Recall@20 | MRR@20 |
+|---|---:|---:|---:|
+| all categories | 0.601 | 0.671 | 0.427 |
+
+| QA sample (n = 100, 25 per category) | F1 | Judge acc |
+|---|---:|---:|
+| all categories | 0.305 | 52% (76.9% on the 52 questions whose evidence was retrieved) |
+
+Per-category numbers, published reference numbers and caveats: [`bench/locomo/README.md`](./bench/locomo/README.md). Run `node bench/locomo/run.mjs retrieval` / `qa` to reproduce. The dataset is CC BY-NC 4.0 and is not committed.
 
 ## Development
 
