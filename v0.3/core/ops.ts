@@ -55,6 +55,16 @@ import {
 } from "./source.ts"
 import type { MemoryLayout } from "./layout.ts"
 import type { ToolName } from "./tools.ts"
+import {
+  DEFAULT_EMBEDDING_MIN_SCORE,
+  contentHash,
+  cosineSimilarity,
+  embeddingText,
+  normalizeVector,
+  readVectorCache,
+  writeVectorCache,
+} from "./embeddings.ts"
+import type { CachedVector, Embedder } from "./embeddings.ts"
 
 // ------------------------------------------------------------------- 共享常量 / helper
 
@@ -87,6 +97,16 @@ export type ContextRow = {
   entry: { id: string; title: string; pinned: boolean; pinnedBy?: string; status: string }
 }
 
+export type OpsOptions = {
+  /** 可选语义召回（不传 = 纯词法，行为与之前完全一致） */
+  embedder?: Embedder
+}
+
+/** 混合检索 RRF 常量：score = lexW/(K+lexRank) + semW/(K+semRank)，词法权重要小（语义为主，词法微调）。 */
+export const HYBRID_RRF_K = 60
+export const HYBRID_LEX_WEIGHT = 0.3
+export const HYBRID_SEM_WEIGHT = 1
+
 export type MemoryOps = {
   /** 9 个工具（key 与 TOOL_DEFINITIONS 的 name 一致；delete 在 JS 里用 remove 命名） */
   handlers: Record<ToolName, ToolHandler>
@@ -102,8 +122,9 @@ export type MemoryOps = {
   collectAll(): Promise<Array<{ store: Store; entry: Entry }>>
 }
 
-export function createOps(layout: MemoryLayout): MemoryOps {
+export function createOps(layout: MemoryLayout, options: OpsOptions = {}): MemoryOps {
   const currentProject = layout.currentProject
+  const embedder = options.embedder
 
   const globalStore = new Store("global", layout.globalRoot)
   const projectStore = layout.projectRoot ? new Store("project", layout.projectRoot) : undefined
@@ -138,6 +159,73 @@ export function createOps(layout: MemoryLayout): MemoryOps {
   }
   let contextIndexWarned = false
   const errorText = (error: unknown): string => (error as { message?: string })?.message ?? String(error)
+
+  // ---- 可选语义召回（embedder 存在才生效；默认 undefined = 纯词法，行为不变）
+  const vectorCache = new Map<string, Map<string, CachedVector>>()
+
+  const loadVectorCache = async (rootDirectory: string): Promise<Map<string, CachedVector>> => {
+    let cache = vectorCache.get(rootDirectory)
+    if (!cache) {
+      cache = await readVectorCache(rootDirectory)
+      vectorCache.set(rootDirectory, cache)
+    }
+    return cache
+  }
+
+  /**
+   * 语义候选：补齐缺失/过期向量（惰性批量回填，内容 hash 或模型变了就重算）→ 查询向量 →
+   * 返回余弦 ≥ minScore 的条目（按余弦降序）。任何一步失败都抛错，由调用方回退纯词法。
+   */
+  const semanticCandidates = async (
+    rows: Array<{ store: Store; entry: Entry }>,
+    query: string,
+  ): Promise<Array<{ store: Store; entry: Entry; cos: number }>> => {
+    if (!embedder) return []
+    const byRoot = new Map<string, Array<{ store: Store; entry: Entry }>>()
+    for (const row of rows) {
+      const group = byRoot.get(row.store.rootDirectory)
+      if (group) group.push(row)
+      else byRoot.set(row.store.rootDirectory, [row])
+    }
+    for (const [root, group] of byRoot) {
+      const cache = await loadVectorCache(root)
+      const pending: Array<{ id: string; hash: string; text: string }> = []
+      for (const { entry } of group) {
+        const text = embeddingText(entry)
+        const hash = contentHash(text)
+        const record = cache.get(entry.id)
+        if (!record || record.model !== embedder.model || record.hash !== hash) {
+          pending.push({ id: entry.id, hash, text })
+        }
+      }
+      if (pending.length === 0) continue
+      const vectors = await embedder.embed(pending.map((item) => item.text))
+      if (vectors.length !== pending.length) {
+        throw new Error(`语义向量条数不符：期望 ${pending.length}，收到 ${vectors.length}`)
+      }
+      for (let i = 0; i < pending.length; i++) {
+        cache.set(pending[i].id, {
+          model: embedder.model,
+          hash: pending[i].hash,
+          vec: normalizeVector(vectors[i]),
+        })
+      }
+      await writeVectorCache(root, cache)
+    }
+    const [queryVector] = await embedder.embed([query])
+    if (!queryVector) return []
+    const queryNormalized = normalizeVector(queryVector)
+    const minScore = embedder.minScore ?? DEFAULT_EMBEDDING_MIN_SCORE
+    const scored: Array<{ store: Store; entry: Entry; cos: number }> = []
+    for (const { store, entry } of rows) {
+      const record = vectorCache.get(store.rootDirectory)?.get(entry.id)
+      if (!record || record.vec.length !== queryNormalized.length) continue
+      const cos = cosineSimilarity(queryNormalized, record.vec)
+      if (cos >= minScore) scored.push({ store, entry, cos })
+    }
+    scored.sort((a, b) => b.cos - a.cos)
+    return scored
+  }
 
   const readContextRowsFromIndex = async (): Promise<ContextRow[] | undefined> => {
     const rows: ContextRow[] = []
@@ -600,7 +688,7 @@ export function createOps(layout: MemoryLayout): MemoryOps {
       needles,
       everything.map((row) => poolOf(row.entry)),
     )
-    const scored = filtered
+    const lexRanked = filtered
       .map((row) => {
         const raw = scoreEntry(row.entry, needles, weights)
         // 已被替代的口径降权，但不隐藏（历史仍有价值）
@@ -612,7 +700,7 @@ export function createOps(layout: MemoryLayout): MemoryOps {
         if (Math.abs(b.score - a.score) > 0.01) return b.score - a.score
         return a.store.tier === b.store.tier ? 0 : a.store.tier === "project" ? -1 : 1
       })
-      .slice(0, limit)
+    const scored = lexRanked.slice(0, limit)
 
     // 零命中兜底：按"查询串与标签/标题的整词包含关系"再捞一次，明确标成弱相关，不假装命中
     let weak: Array<{ store: Store; entry: Entry; score: number }> = []
@@ -636,7 +724,45 @@ export function createOps(layout: MemoryLayout): MemoryOps {
         .slice(0, limit)
     }
 
-    const hits = scored.length > 0 ? scored : weak
+    // 可选语义召回：embedder 存在时算语义候选；失败只记 stderr，回退纯词法
+    let semanticHits: Array<{ store: Store; entry: Entry; cos: number }> = []
+    if (embedder) {
+      try {
+        semanticHits = await semanticCandidates(filtered, query)
+      } catch (error) {
+        console.error(`[memory] 语义检索失败，回退纯词法检索：${errorText(error)}`)
+        semanticHits = []
+      }
+    }
+
+    // 词法 + 语义 RRF 融合（只有语义候选非空才走混合，否则与原逻辑完全一致）
+    let hybridHits: Array<{ store: Store; entry: Entry; score: number }> | undefined
+    if (semanticHits.length > 0) {
+      const merged = new Map<string, { store: Store; entry: Entry; score: number }>()
+      const keyOf = (row: { store: Store; entry: Entry }) => `${row.store.tier}\u0000${row.entry.id}`
+      lexRanked.forEach((row, index) => {
+        merged.set(keyOf(row), {
+          store: row.store,
+          entry: row.entry,
+          score: HYBRID_LEX_WEIGHT / (HYBRID_RRF_K + index + 1),
+        })
+      })
+      semanticHits.forEach((row, index) => {
+        const key = keyOf(row)
+        const add = HYBRID_SEM_WEIGHT / (HYBRID_RRF_K + index + 1)
+        const prev = merged.get(key)
+        if (prev) prev.score += add
+        else merged.set(key, { store: row.store, entry: row.entry, score: add })
+      })
+      hybridHits = [...merged.values()]
+        .sort((a, b) => {
+          if (Math.abs(b.score - a.score) > 1e-12) return b.score - a.score
+          return a.store.tier === b.store.tier ? 0 : a.store.tier === "project" ? -1 : 1
+        })
+        .slice(0, limit)
+    }
+
+    const hits = hybridHits ?? (scored.length > 0 ? scored : weak)
     if (hits.length === 0) {
       return {
         content:
@@ -674,7 +800,7 @@ export function createOps(layout: MemoryLayout): MemoryOps {
       promotedSummaries.length > 0 ? [...promotedSummaries, ...hits].slice(0, limit) : hits
 
     // 弱相关兜底只是猜测，不记 usage（避免污染使用统计）
-    if (scored.length > 0) {
+    if (scored.length > 0 || hybridHits !== undefined) {
       for (const row of hits) void row.store.recordUsage(row.entry.id, "search")
     }
 
@@ -708,11 +834,15 @@ export function createOps(layout: MemoryLayout): MemoryOps {
     )
 
     const header =
-      scored.length > 0
+      hybridHits !== undefined
         ? detailed
-          ? `命中 ${resultHits.length} 条（当前共 ${total} 条，检索范围 ${input.scope ?? "all"}）：`
-          : `命中 ${resultHits.length} 条（标题级，当前共 ${total} 条）。要摘要加 snippet:true，要全文用 memory_read：`
-        : `没有精确命中，以下是按标签/标题匹配的弱相关结果（共 ${total} 条，建议换关键词再试）：`
+          ? `命中 ${resultHits.length} 条（当前共 ${total} 条，检索范围 ${input.scope ?? "all"}，词法+语义混合）：`
+          : `命中 ${resultHits.length} 条（标题级，当前共 ${total} 条，词法+语义混合）。要摘要加 snippet:true，要全文用 memory_read：`
+        : scored.length > 0
+          ? detailed
+            ? `命中 ${resultHits.length} 条（当前共 ${total} 条，检索范围 ${input.scope ?? "all"}）：`
+            : `命中 ${resultHits.length} 条（标题级，当前共 ${total} 条）。要摘要加 snippet:true，要全文用 memory_read：`
+          : `没有精确命中，以下是按标签/标题匹配的弱相关结果（共 ${total} 条，建议换关键词再试）：`
     const fullContent = `${header}\n\n${blocks.join("\n")}`
     let content = fullContent
     if (fullContent.length > SEARCH_OUTPUT_LIMIT) {

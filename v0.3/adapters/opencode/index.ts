@@ -18,6 +18,7 @@ import { PLUGIN_VERSION } from "../../core/types.ts"
 import type { PluginOptions } from "../../core/types.ts"
 import { resolveLayout } from "../../core/layout.ts"
 import { createOps } from "../../core/ops.ts"
+import { createEmbedder, resolveEmbeddingConfig } from "../../core/embeddings.ts"
 import { MEMORY_NAMESPACE, TOOL_DEFINITIONS, namespaceDescription } from "../../core/tools.ts"
 import { ensureReviewState, maybeRemindReview, registerProject, renderHotLayer } from "../../core/review.ts"
 
@@ -55,7 +56,14 @@ export default Plugin.define({
 
     // 目录解析统一在 core/layout.ts：显式 > 环境变量 > 旧目录（存在时，兼容不丢老数据）> 新默认目录
     const layout = resolveLayout({ directory: options.directory, projectDirectory })
-    const ops = createOps(layout)
+    // 可选语义召回：配置了 embedding（options.embedding 或 AGENT_MEMORY_EMBEDDING_* 环境变量）才启用；
+    // 没配置就不创建 embedder，search 完全走纯词法，行为与之前一致。
+    const embeddingConfig = resolveEmbeddingConfig(process.env as Record<string, string | undefined>, options.embedding)
+    const embedder = embeddingConfig ? createEmbedder(embeddingConfig) : undefined
+    if (embeddingConfig) {
+      console.log(`[memory] semantic recall enabled · ${embeddingConfig.model}`)
+    }
+    const ops = createOps(layout, embedder ? { embedder } : {})
     const { globalStore, projectStore } = ops
 
     // 记忆复盘（T7-10）：初始化 review-state.json（缺失时 next_due = today + 7d）；

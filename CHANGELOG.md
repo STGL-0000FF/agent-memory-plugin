@@ -50,6 +50,13 @@
 - 新增 `bench/locomo/`：零依赖脚本 `run.mjs` + `lib.mjs`（Porter 词干 + 官方 LoCoMo token F1、OpenCode Go API 调用、二值 LLM judge）+ `results/`（`retrieval.json` 全量 1,540 题；`qa-sample100.json` 抽样 100 题）；数据集 CC BY-NC 4.0 不提交（`bench/locomo/.gitignore` 忽略 `data/`）。
 - 试跑结果：检索层（每轮对话 = 1 条记忆，`memory_search` top-20）overall R@10 **0.601** / R@20 **0.671** / MRR@20 **0.427**；QA（100 题分层抽样，deepseek-v4.1-flash 默认推理强度，F1 + LLM 判分）overall F1 **0.305**、判分准确率 **52%**（检索命中时 76.9%）。分类别数字与已发表参照分数见 `bench/locomo/README.md`。
 
+### 语义召回（可选，2026-12-24 补）
+- 新增 `v0.3/core/embeddings.ts`：OpenAI 兼容 `/embeddings` 客户端（Node 内置 `fetch`，零依赖；自动分批 64、超时 30s、重试 2 次）+ 向量缓存 `embeddings.jsonl`（base64 float32，按 `title+body` 的短 hash 失效，换模型自动重算）+ `cosineSimilarity` / `normalizeVector`。
+- `createOps(layout, { embedder })` / `createMemory(layout, { embedder })`：配置了 embedder 时 `memory_search` 走「词法 + 语义」混合 —— 语义候选（余弦 ≥ 0.45，`minScore` 可调）+ 词法排序用 RRF 融合（`k=60`，语义权重 1 / 词法 0.3）；首次检索惰性批量回填向量；embedding 失败自动回退纯词法（stderr 记日志）。**未配置 embedder 时行为与之前逐字一致**（默认关闭、不发网络请求）。
+- 配置：`AGENT_MEMORY_EMBEDDING_URL` / `AGENT_MEMORY_EMBEDDING_MODEL` / `AGENT_MEMORY_EMBEDDING_KEY`（key 回退 `OPENCODE_API_KEY` → `OPENAI_API_KEY`）；OpenCode 插件 options 里 `embedding: { url, model, apiKey }`（option 优先于 env）；MCP server 读同一套 env；OpenCode / MCP 适配器已接线（启动日志 + `[memory] semantic recall enabled · <model>`）。
+- 测试：**104 个**（新增 `v0.3/tests/embedding.test.ts` 7 个：配置解析与回退、向量工具/编码往返、同义词语义召回 + 缓存 + 二次不重复回填、内容更新 hash 失效重算、embedder 失败回退、混合 RRF 合并、本地 HTTP stub 验分批/Bearer/index 排序）。
+- LoCoMo 实测（bge-m3）：检索层全量 1,536 题 R@10 **0.601 → 0.747**、R@20 **0.671 → 0.822**、MRR@20 0.427 → 0.515；QA 抽样 100 题 F1 **0.305 → 0.420**、判分准确率 **52% → 66%**（按全量占比加权 61.4% → 76.5%）；样本检索命中 52/100 → 63/100，弃答 42 → 25。结果文件 `bench/locomo/results/retrieval-hybrid.json` / `qa-sample100-hybrid.json`。
+
 ### 说明
 - `v0.1/`、`v0.2/` 目录保持原样（历史版本）。
 - 工具行为、输出 / 错误文案、钩子行为与 v0.2 相同（仅默认路径解析按上面新增规则）。

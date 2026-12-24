@@ -36,6 +36,15 @@ export type PluginOptions = {
    *   canonical       = 归一化到 git/仓库根，worktree 与子目录共用一份。
    */
   project_root?: "workspace" | "canonical"
+  /**
+   * 可选语义召回（OpenAI 兼容 embeddings 接口；默认关闭，不配置就完全不走网络）。
+   * 也可以直接用环境变量 AGENT_MEMORY_EMBEDDING_URL / AGENT_MEMORY_EMBEDDING_MODEL / AGENT_MEMORY_EMBEDDING_KEY。
+   */
+  embedding?: {
+    url?: string
+    model?: string
+    apiKey?: string
+  }
 }
 
 export type Entry = {

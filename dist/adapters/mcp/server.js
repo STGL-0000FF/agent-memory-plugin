@@ -33,6 +33,7 @@ import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createMemory } from "../../core/api.js";
+import { createEmbedder, resolveEmbeddingConfig } from "../../core/embeddings.js";
 import { resolveLayout } from "../../core/layout.js";
 import { createOps } from "../../core/ops.js";
 import { ensureReviewState, registerProject, renderHotLayer } from "../../core/review.js";
@@ -244,9 +245,13 @@ export function createSession(options = {}) {
             projectDirectory = rootsDir ?? cwd;
         }
         const layout = resolveLayout({ directory: globalDir, projectDirectory, env });
+        // 可选语义召回：AGENT_MEMORY_EMBEDDING_* 环境变量配置了就启用；不配置 = 纯词法。
+        const embeddingConfig = resolveEmbeddingConfig(env);
+        const embedder = embeddingConfig ? createEmbedder(embeddingConfig) : undefined;
         console.error(`[agent-memory-mcp] layout · global=${layout.globalRoot}` +
-            (layout.projectRoot ? ` · project=${layout.projectRoot}` : " · project=(none)"));
-        const api = createMemory(layout);
+            (layout.projectRoot ? ` · project=${layout.projectRoot}` : " · project=(none)") +
+            (embeddingConfig ? ` · embed=${embeddingConfig.model}` : ""));
+        const api = createMemory(layout, embedder ? { embedder } : {});
         await autoRegister(layout);
         return { api, layout };
     }
@@ -325,7 +330,9 @@ export function createServer() {
     const cli = parseCliArgs([]);
     const projectDirectory = nonEmpty(cli.projectDir) ?? nonEmpty(env.AGENT_MEMORY_PROJECT_DIR) ?? process.cwd();
     const layout = resolveLayout({ directory: cli.globalDir, projectDirectory, env });
-    return { api: createMemory(layout), layout };
+    const embeddingConfig = resolveEmbeddingConfig(env);
+    const embedder = embeddingConfig ? createEmbedder(embeddingConfig) : undefined;
+    return { api: createMemory(layout, embedder ? { embedder } : {}), layout };
 }
 export function mcpTools() {
     return TOOL_DEFINITIONS.map((def) => ({

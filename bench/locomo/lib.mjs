@@ -7,7 +7,9 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { join } from "node:path"
-import { createMemory } from "../../dist/core/api.js"
+import { createEmbedder, createMemory, resolveEmbeddingConfig } from "../../dist/core/api.js"
+
+export { resolveEmbeddingConfig } from "../../dist/core/api.js"
 
 export const CATEGORY_NAMES = {
   1: "multi-hop",
@@ -231,6 +233,11 @@ export async function ingestDataset(data) {
   const work = mkdtempSync(join(tmpdir(), "locomo-bench-"))
   const ctx = new Map()
   try {
+    // Optional hybrid retrieval: set AGENT_MEMORY_EMBEDDING_URL + AGENT_MEMORY_EMBEDDING_MODEL
+    // (e.g. OpenCode Go: https://opencode.ai/inference/openai/v1/embeddings + bge-m3). Unset = lexical only.
+    const embeddingConfig = resolveEmbeddingConfig(process.env)
+    const embedder = embeddingConfig ? createEmbedder(embeddingConfig) : undefined
+    if (embeddingConfig) console.error(`[bench] semantic recall enabled · ${embeddingConfig.model}`)
     for (const sample of data) {
       const conv = sample.conversation ?? {}
       const sessions = Object.keys(conv)
@@ -238,11 +245,14 @@ export async function ingestDataset(data) {
         .sort((a, b) => Number(a.slice(8)) - Number(b.slice(8)))
       const safeId = String(sample.sample_id).replace(/[^a-zA-Z0-9_-]/g, "_")
       const root = join(work, safeId)
-      const memory = createMemory({
-        globalRoot: join(root, "global"),
-        projectRoot: join(root, "project"),
-        currentProject: String(sample.sample_id),
-      })
+      const memory = createMemory(
+        {
+          globalRoot: join(root, "global"),
+          projectRoot: join(root, "project"),
+          currentProject: String(sample.sample_id),
+        },
+        embedder ? { embedder } : {},
+      )
       const idToTurn = new Map()
       const diaToId = new Map()
       for (const s of sessions) {

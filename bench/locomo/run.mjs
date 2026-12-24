@@ -30,6 +30,7 @@ import {
   mean,
   parseJudgeVerdict,
   parseSearchIds,
+  resolveEmbeddingConfig,
   resolveOpencodeGoKey,
   sampleQuestions,
 } from "./lib.mjs"
@@ -82,10 +83,17 @@ function writeResult(outPath, value) {
 
 // ------------------------------------------------------------------ A: retrieval
 
+function retrievalLabel(embeddingConfig) {
+  return embeddingConfig
+    ? `hybrid: lexical + ${embeddingConfig.model} embeddings (RRF k=60, w_lex=0.3 / w_sem=1, minScore=${embeddingConfig.minScore})`
+    : "lexical only"
+}
+
 async function runRetrieval(args) {
   const dataPath = resolve(typeof args.data === "string" ? args.data : DEFAULT_DATA)
   const outPath = resolve(typeof args.out === "string" ? args.out : join(DEFAULT_RESULTS_DIR, "retrieval.json"))
   const data = loadData(dataPath)
+  const embeddingConfig = resolveEmbeddingConfig(process.env)
 
   const t0 = Date.now()
   const { ctx, cleanup } = await ingestDataset(data)
@@ -151,6 +159,8 @@ async function runRetrieval(args) {
     meta: {
       benchmark: "LoCoMo (snap-research/locomo, locomo10.json)",
       task: "retrieval-only (no LLM): one memory per dialogue turn via memory_save; memory_search top-20",
+      retrieval: retrievalLabel(embeddingConfig),
+      embedding_model: embeddingConfig?.model ?? null,
       scored_categories: SCORED_CATEGORIES,
       excluded: "category 5 (adversarial) — excluded per the Mem0 / memory-benchmarks LoCoMo protocol",
       plugin_version: "0.3.0",
@@ -213,6 +223,7 @@ async function runQa(args) {
   )
 
   const data = loadData(dataPath)
+  const embeddingConfig = resolveEmbeddingConfig(process.env)
   const sample = sampleQuestions(data, sampleN, seed)
   const { key } = await resolveOpencodeGoKey({
     apiKeyFile: typeof args["api-key-file"] === "string" ? args["api-key-file"] : undefined,
@@ -311,6 +322,8 @@ async function runQa(args) {
     meta: {
       benchmark: "LoCoMo (snap-research/locomo, locomo10.json)",
       task: `QA on a seeded stratified sample of ${sample.length} scored questions (categories 1-4; adversarial excluded)`,
+      retrieval: retrievalLabel(embeddingConfig),
+      embedding_model: embeddingConfig?.model ?? null,
       seed,
       sample_size: sample.length,
       top_k: topK,

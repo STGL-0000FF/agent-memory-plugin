@@ -13,14 +13,22 @@
 
 import type { IdInput, ListInput, MoveInput, SaveInput, SearchInput, TierFilter } from "./types.ts"
 import { createOps } from "./ops.ts"
-import type { MemoryOps, ToolHandler } from "./ops.ts"
+import type { MemoryOps, OpsOptions, ToolHandler } from "./ops.ts"
 import type { MemoryLayout } from "./layout.ts"
 
 export type { MemoryLayout, ResolveLayoutInput } from "./layout.ts"
-export type { MemoryOps, ToolHandler, ToolResult, ContextRow } from "./ops.ts"
+export type { MemoryOps, OpsOptions, ToolHandler, ToolResult, ContextRow } from "./ops.ts"
 export { createOps } from "./ops.ts"
 export { TOOL_DEFINITIONS, TOOL_NAMES, MEMORY_NAMESPACE, MEMORY_NAMESPACE_DESCRIPTION, namespaceDescription } from "./tools.ts"
 export type { ToolDefinition, ToolName } from "./tools.ts"
+export {
+  createEmbedder,
+  resolveEmbeddingConfig,
+  cosineSimilarity,
+  normalizeVector,
+  EMBEDDINGS_FILE,
+} from "./embeddings.ts"
+export type { Embedder, EmbeddingConfig, EmbeddingOptions } from "./embeddings.ts"
 
 export type MapInput = { scope?: TierFilter }
 export type AuditInput = { stale_days?: number }
@@ -58,6 +66,6 @@ export function apiFromOps(ops: MemoryOps): MemoryApi {
 }
 
 /** 宿主无关入口：给一份已解析的目录布局，拿到 9 个记忆方法（每个都返回字符串 content）。 */
-export function createMemory(layout: MemoryLayout): MemoryApi {
-  return apiFromOps(createOps(layout))
+export function createMemory(layout: MemoryLayout, options: OpsOptions = {}): MemoryApi {
+  return apiFromOps(createOps(layout, options))
 }

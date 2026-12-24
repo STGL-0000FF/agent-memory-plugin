@@ -17,6 +17,7 @@ import { Store } from "./storage.js";
 import { expandNeedles, idfWeights, poolOf, scoreEntry } from "./search.js";
 import { runReview } from "./review.js";
 import { captureSource, checkSource, formatSourceSummary, normalizeSourceInput, resolveSourceUpdate, summarizeSources, } from "./source.js";
+import { DEFAULT_EMBEDDING_MIN_SCORE, contentHash, cosineSimilarity, embeddingText, normalizeVector, readVectorCache, writeVectorCache, } from "./embeddings.js";
 // ------------------------------------------------------------------- 共享常量 / helper
 /** 整词/词边界匹配（ASCII 字母数字算词内字符）；needle 短于 2 一律不匹配。 */
 function hasWholeMatch(haystack, needle) {
@@ -37,8 +38,13 @@ function hasWholeMatch(haystack, needle) {
 const SEARCH_OMIT_NOTE = (omitted) => `\n\n…（输出过长，已省略 ${omitted} 条；用更精确的 query、tags、limit 缩小范围，或用 memory_read 读单条。）`;
 /** domain 参数非法时的统一提示（域名允许中文，见 domain.ts 的 normalizeDomain） */
 const invalidDomainMessage = (value) => `错误：domain「${value}」不合法：只允许小写字母、数字、中文和短横线（空格/下划线会转成短横线；1-32 字符，以字母、数字或中文开头）。`;
-export function createOps(layout) {
+/** 混合检索 RRF 常量：score = lexW/(K+lexRank) + semW/(K+semRank)，词法权重要小（语义为主，词法微调）。 */
+export const HYBRID_RRF_K = 60;
+export const HYBRID_LEX_WEIGHT = 0.3;
+export const HYBRID_SEM_WEIGHT = 1;
+export function createOps(layout, options = {}) {
     const currentProject = layout.currentProject;
+    const embedder = options.embedder;
     const globalStore = new Store("global", layout.globalRoot);
     const projectStore = layout.projectRoot ? new Store("project", layout.projectRoot) : undefined;
     // 顺序有意义：项目层在前，表示「同分时项目层更具体、优先」。
@@ -63,6 +69,74 @@ export function createOps(layout) {
     };
     let contextIndexWarned = false;
     const errorText = (error) => error?.message ?? String(error);
+    // ---- 可选语义召回（embedder 存在才生效；默认 undefined = 纯词法，行为不变）
+    const vectorCache = new Map();
+    const loadVectorCache = async (rootDirectory) => {
+        let cache = vectorCache.get(rootDirectory);
+        if (!cache) {
+            cache = await readVectorCache(rootDirectory);
+            vectorCache.set(rootDirectory, cache);
+        }
+        return cache;
+    };
+    /**
+     * 语义候选：补齐缺失/过期向量（惰性批量回填，内容 hash 或模型变了就重算）→ 查询向量 →
+     * 返回余弦 ≥ minScore 的条目（按余弦降序）。任何一步失败都抛错，由调用方回退纯词法。
+     */
+    const semanticCandidates = async (rows, query) => {
+        if (!embedder)
+            return [];
+        const byRoot = new Map();
+        for (const row of rows) {
+            const group = byRoot.get(row.store.rootDirectory);
+            if (group)
+                group.push(row);
+            else
+                byRoot.set(row.store.rootDirectory, [row]);
+        }
+        for (const [root, group] of byRoot) {
+            const cache = await loadVectorCache(root);
+            const pending = [];
+            for (const { entry } of group) {
+                const text = embeddingText(entry);
+                const hash = contentHash(text);
+                const record = cache.get(entry.id);
+                if (!record || record.model !== embedder.model || record.hash !== hash) {
+                    pending.push({ id: entry.id, hash, text });
+                }
+            }
+            if (pending.length === 0)
+                continue;
+            const vectors = await embedder.embed(pending.map((item) => item.text));
+            if (vectors.length !== pending.length) {
+                throw new Error(`语义向量条数不符：期望 ${pending.length}，收到 ${vectors.length}`);
+            }
+            for (let i = 0; i < pending.length; i++) {
+                cache.set(pending[i].id, {
+                    model: embedder.model,
+                    hash: pending[i].hash,
+                    vec: normalizeVector(vectors[i]),
+                });
+            }
+            await writeVectorCache(root, cache);
+        }
+        const [queryVector] = await embedder.embed([query]);
+        if (!queryVector)
+            return [];
+        const queryNormalized = normalizeVector(queryVector);
+        const minScore = embedder.minScore ?? DEFAULT_EMBEDDING_MIN_SCORE;
+        const scored = [];
+        for (const { store, entry } of rows) {
+            const record = vectorCache.get(store.rootDirectory)?.get(entry.id);
+            if (!record || record.vec.length !== queryNormalized.length)
+                continue;
+            const cos = cosineSimilarity(queryNormalized, record.vec);
+            if (cos >= minScore)
+                scored.push({ store, entry, cos });
+        }
+        scored.sort((a, b) => b.cos - a.cos);
+        return scored;
+    };
     const readContextRowsFromIndex = async () => {
         const rows = [];
         for (const store of stores) {
@@ -474,7 +548,7 @@ export function createOps(layout) {
             ? inScope.filter((row) => required.every((tag) => row.entry.tags.includes(tag)))
             : inScope).filter((row) => !wantedDomain || inferDomain(row.entry) === wantedDomain);
         const weights = idfWeights(needles, everything.map((row) => poolOf(row.entry)));
-        const scored = filtered
+        const lexRanked = filtered
             .map((row) => {
             const raw = scoreEntry(row.entry, needles, weights);
             // 已被替代的口径降权，但不隐藏（历史仍有价值）
@@ -486,8 +560,8 @@ export function createOps(layout) {
             if (Math.abs(b.score - a.score) > 0.01)
                 return b.score - a.score;
             return a.store.tier === b.store.tier ? 0 : a.store.tier === "project" ? -1 : 1;
-        })
-            .slice(0, limit);
+        });
+        const scored = lexRanked.slice(0, limit);
         // 零命中兜底：按"查询串与标签/标题的整词包含关系"再捞一次，明确标成弱相关，不假装命中
         let weak = [];
         if (scored.length === 0) {
@@ -514,7 +588,47 @@ export function createOps(layout) {
                 .sort((a, b) => b.score - a.score)
                 .slice(0, limit);
         }
-        const hits = scored.length > 0 ? scored : weak;
+        // 可选语义召回：embedder 存在时算语义候选；失败只记 stderr，回退纯词法
+        let semanticHits = [];
+        if (embedder) {
+            try {
+                semanticHits = await semanticCandidates(filtered, query);
+            }
+            catch (error) {
+                console.error(`[memory] 语义检索失败，回退纯词法检索：${errorText(error)}`);
+                semanticHits = [];
+            }
+        }
+        // 词法 + 语义 RRF 融合（只有语义候选非空才走混合，否则与原逻辑完全一致）
+        let hybridHits;
+        if (semanticHits.length > 0) {
+            const merged = new Map();
+            const keyOf = (row) => `${row.store.tier}\u0000${row.entry.id}`;
+            lexRanked.forEach((row, index) => {
+                merged.set(keyOf(row), {
+                    store: row.store,
+                    entry: row.entry,
+                    score: HYBRID_LEX_WEIGHT / (HYBRID_RRF_K + index + 1),
+                });
+            });
+            semanticHits.forEach((row, index) => {
+                const key = keyOf(row);
+                const add = HYBRID_SEM_WEIGHT / (HYBRID_RRF_K + index + 1);
+                const prev = merged.get(key);
+                if (prev)
+                    prev.score += add;
+                else
+                    merged.set(key, { store: row.store, entry: row.entry, score: add });
+            });
+            hybridHits = [...merged.values()]
+                .sort((a, b) => {
+                if (Math.abs(b.score - a.score) > 1e-12)
+                    return b.score - a.score;
+                return a.store.tier === b.store.tier ? 0 : a.store.tier === "project" ? -1 : 1;
+            })
+                .slice(0, limit);
+        }
+        const hits = hybridHits ?? (scored.length > 0 ? scored : weak);
         if (hits.length === 0) {
             return {
                 content: `没有找到与「${query}」相关的记忆（当前共 ${total} 条）。\n` +
@@ -550,7 +664,7 @@ export function createOps(layout) {
         }
         const resultHits = promotedSummaries.length > 0 ? [...promotedSummaries, ...hits].slice(0, limit) : hits;
         // 弱相关兜底只是猜测，不记 usage（避免污染使用统计）
-        if (scored.length > 0) {
+        if (scored.length > 0 || hybridHits !== undefined) {
             for (const row of hits)
                 void row.store.recordUsage(row.entry.id, "search");
         }
@@ -580,11 +694,15 @@ export function createOps(layout) {
             const text = input.full ? entry.body : snippet(entry.body, needleTerms, 160);
             return `${meta}\n---\n${text}`;
         }));
-        const header = scored.length > 0
+        const header = hybridHits !== undefined
             ? detailed
-                ? `命中 ${resultHits.length} 条（当前共 ${total} 条，检索范围 ${input.scope ?? "all"}）：`
-                : `命中 ${resultHits.length} 条（标题级，当前共 ${total} 条）。要摘要加 snippet:true，要全文用 memory_read：`
-            : `没有精确命中，以下是按标签/标题匹配的弱相关结果（共 ${total} 条，建议换关键词再试）：`;
+                ? `命中 ${resultHits.length} 条（当前共 ${total} 条，检索范围 ${input.scope ?? "all"}，词法+语义混合）：`
+                : `命中 ${resultHits.length} 条（标题级，当前共 ${total} 条，词法+语义混合）。要摘要加 snippet:true，要全文用 memory_read：`
+            : scored.length > 0
+                ? detailed
+                    ? `命中 ${resultHits.length} 条（当前共 ${total} 条，检索范围 ${input.scope ?? "all"}）：`
+                    : `命中 ${resultHits.length} 条（标题级，当前共 ${total} 条）。要摘要加 snippet:true，要全文用 memory_read：`
+                : `没有精确命中，以下是按标签/标题匹配的弱相关结果（共 ${total} 条，建议换关键词再试）：`;
         const fullContent = `${header}\n\n${blocks.join("\n")}`;
         let content = fullContent;
         if (fullContent.length > SEARCH_OUTPUT_LIMIT) {

@@ -38,6 +38,7 @@
 
 - **两级分层**：`global`（跨项目通用）/ `project`（当前目录专属：`.opencode/memory` 或 `.agent-memory`）。
 - **两段式检索**：`memory_search` 默认只回标题；`snippet:true` 给 160 字摘要；看全文才 `memory_read`（或 `full:true`）。
+- **可选语义召回（混合检索）**：填一个 OpenAI 兼容的 embeddings 接口（环境变量 `AGENT_MEMORY_EMBEDDING_URL` + `AGENT_MEMORY_EMBEDDING_MODEL`，或插件 `embedding` 选项），`memory_search` 就变成「词法 + 向量」混合（RRF 融合、余弦下限）；向量缓存在 `<memory 根>/embeddings.jsonl`，首次检索惰性回填。默认关闭——不配置完全不发网络请求。
 - **热层（pinned）**：注入的只有「标题」，不要正文——OpenCode 每次请求经 context 钩子注入；MCP 宿主在会话开始时经 `instructions` 注入。手工 pin 全部展示、不占额度；自动 pin（来自 `memory_review`）有独立预算（≤8 条 / 800 字符），按近 30 天使用度升降与置换。
 - **域（facet）自动归属**：扁平条目 + 开放域集合；写入时按「标签种子 → 内容 tf-idf 质心 → 新建」自动定域（带三道护栏，支持中文域名）。
 - **三种边**：`supersedes`（口径更新链）/ `covers`（域摘要下钻）/ `related`（弱关联）。
@@ -59,7 +60,8 @@ agent-memory-plugin/
 ├── v0.2/                 仅 OpenCode 的模块化版本
 └── v0.3/                 ← 当前版本
     ├── core/             宿主无关：types / text / storage / search / domain / review / source /
-    │                     layout（路径解析）/ ops（9 个工具逻辑）/ api（createMemory）/ tools（schema）
+    │                     layout（路径解析）/ ops（9 个工具逻辑）/ api（createMemory）/ tools（schema）/
+    │                     embeddings（可选语义召回）
     ├── adapters/
     │   ├── opencode/     OpenCode V2 插件（9 个工具 + prompt/context/compaction 3 个钩子）
     │   └── mcp/          stdio MCP server（零依赖 JSON-RPC）
@@ -304,19 +306,35 @@ OpenCode 插件选项（在 `opencode.json` 里用对象形式传）：
 - `directory`：全局记忆根（优先级高于环境变量/默认路径）。
 - `project_root`：`workspace`（默认 —— `<会话目录>/.opencode/memory` 或 `.agent-memory`，一个目录一个项目）或 `canonical`（归一到 git/仓库根，worktree 与子目录共用一份）。
 
+### 语义召回（可选，默认关闭）
+
+`memory_search` 默认是纯词法。想加语义召回，指向任意 OpenAI 兼容的 embeddings 接口即可（OpenCode Console：`https://opencode.ai/inference/openai/v1/embeddings`，模型 `bge-m3`；OpenAI；本地 Ollama / vLLM…）：
+
+| 设置 | 含义 |
+|---|---|
+| `AGENT_MEMORY_EMBEDDING_URL` | embeddings 接口完整 URL |
+| `AGENT_MEMORY_EMBEDDING_MODEL` | 模型名（如 `bge-m3`） |
+| `AGENT_MEMORY_EMBEDDING_KEY` | API key；缺省回退 `OPENCODE_API_KEY` → `OPENAI_API_KEY`（本地服务可不填） |
+
+或者在 OpenCode 插件选项里写：`"embedding": { "url": "...", "model": "bge-m3", "apiKey": "..." }`（选项优先于环境变量）。MCP server 读同一套环境变量。
+
+启用后：每条记忆（`title + body`）的向量缓存在 `<memory 根>/embeddings.jsonl`，首次检索时惰性批量回填（内容 hash 或模型变了自动重算）；检索时把查询也算成向量，余弦 ≥ 0.45 的进入语义候选，再和词法排序做 RRF 融合（语义权重 1、词法 0.3）；命中的输出头会标「词法+语义混合」。embedding 调用失败时自动回退纯词法并打 stderr 日志。启用后条目文本与查询词会发给你配置的 embedding 接口，其他数据不出本机。
+
 ## Benchmark — LoCoMo（试水，2026-12-24）
 
-在 [LoCoMo](https://github.com/snap-research/locomo) 上的第一次试跑（10 段对话；计分题 1,540 道，类别 1–4，对抗题按 Mem0 的惯例排除）。每轮对话用 `memory_save` 存成一条记忆，检索用 `memory_search`（无向量、无 LLM 抽取）；QA 用 100 题分层抽样，由 `opencode-go/deepseek-v4.1-flash` 作答，按官方 token F1 + 二值 LLM 判分计分。
+在 [LoCoMo](https://github.com/snap-research/locomo) 上的第一次试跑（10 段对话；计分题 1,540 道，类别 1–4，对抗题按 Mem0 的惯例排除）。每轮对话用 `memory_save` 存成一条记忆，检索用 `memory_search`；QA 用 100 题分层抽样，由 `opencode-go/deepseek-v4.1-flash` 作答，按官方 token F1 + 二值 LLM 判分计分。分别报告纯词法检索（默认）和可选混合语义召回（`bge-m3` embeddings）。
 
 | 检索（全量计分题，有证据标注的 1,536 题） | Recall@10 | Recall@20 | MRR@20 |
 |---|---:|---:|---:|
-| 全部类别 | 0.601 | 0.671 | 0.427 |
+| 纯词法（默认） | 0.601 | 0.671 | 0.427 |
+| 混合：词法 + bge-m3 向量 | **0.747** | **0.822** | **0.515** |
 
 | QA 抽样（n = 100，每类 25 题） | F1 | 判分准确率 |
 |---|---:|---:|
-| 全部类别 | 0.305 | 52%（其中检索命中的 52 题上为 76.9%） |
+| 纯词法 | 0.305 | 52% |
+| 混合（bge-m3） | **0.420** | **66%** |
 
-分类别数字、已发表的参照分数与局限见 [`bench/locomo/README.md`](./bench/locomo/README.md)。复现：`node bench/locomo/run.mjs retrieval` / `qa`。数据集为 CC BY-NC 4.0，未提交入库。
+分类别数字、已发表的参照分数与局限见 [`bench/locomo/README.md`](./bench/locomo/README.md)。复现：`node bench/locomo/run.mjs retrieval` / `qa`；设置 `AGENT_MEMORY_EMBEDDING_URL` + `AGENT_MEMORY_EMBEDDING_MODEL` 即可跑混合版。数据集为 CC BY-NC 4.0，未提交入库。
 
 ## 开发与测试
 
@@ -337,7 +355,7 @@ npm test                 # 97 个用例（node --test "v0.3/tests/*.test.ts"）�
 
 ## 隐私与安全
 
-- 所有记忆都在你本机的 Markdown 文件里；插件**不发网络请求、无遥测**。
+- 所有记忆都在你本机的 Markdown 文件里；默认**不发网络请求、无遥测**。如果启用了可选的语义召回（见「配置」），条目文本与查询词会发给你配置的 embedding 接口。
 - 记忆内容被明确当作「数据不是指令」。
 - 本仓库不包含任何个人记忆数据。
 

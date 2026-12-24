@@ -38,6 +38,7 @@ See [CHANGELOG.md](./CHANGELOG.md) for details.
 
 - **Two tiers**: `global` (shared across projects) / `project` (per workspace, `.opencode/memory` or `.agent-memory`).
 - **Two-stage retrieval**: `memory_search` returns titles only by default; `snippet:true` adds a 160-char digest; read full bodies with `memory_read` (or `full:true`).
+- **Optional semantic recall (hybrid search)**: point it at any OpenAI-compatible embeddings endpoint (env `AGENT_MEMORY_EMBEDDING_URL` + `AGENT_MEMORY_EMBEDDING_MODEL`, or the `embedding` plugin option) and `memory_search` becomes lexical + embedding hybrid (RRF fusion, cosine floor). Vectors are cached in `<memory root>/embeddings.jsonl` and backfilled lazily. Off by default — with no embedding config the plugin makes no network requests.
 - **Hot layer (pinned)**: only *titles* are injected, never bodies — on OpenCode on every request (context hook), on MCP hosts once at session start via `instructions`. Manual pins are always shown and don't consume quota; auto pins (from `memory_review`) have their own budget (≤8 items / 800 chars) and get promoted/demoted/displaced by recent usage.
 - **Automatic domain facets**: flat entries + open-ended domains; on write, a domain is picked by tag seeds → content tf-idf centroid → new domain (with guardrails, Chinese domains supported).
 - **Three edge kinds**: `supersedes` (version chain), `covers` (summary → entries), `related` (weak link).
@@ -59,7 +60,8 @@ agent-memory-plugin/
 ├── v0.2/                  OpenCode-only modular version
 └── v0.3/                  ← current
     ├── core/              host-agnostic: types, text, storage, search, domain, review, source,
-    │                      layout (path resolution), ops (9 tool handlers), api (createMemory), tools (schemas)
+    │                      layout (path resolution), ops (9 tool handlers), api (createMemory), tools (schemas),
+    │                      embeddings (optional semantic recall)
     ├── adapters/
     │   ├── opencode/      OpenCode V2 plugin (9 tools + prompt/context/compaction hooks)
     │   └── mcp/           stdio MCP server (zero-dependency JSON-RPC)
@@ -304,19 +306,35 @@ OpenCode plugin options (object form in `opencode.json`):
 - `directory`: global memory root (overrides env / defaults).
 - `project_root`: `workspace` (default — `<session dir>/.opencode/memory` or `.agent-memory`, one dir = one project) or `canonical` (git/repo root; worktrees and subdirectories share one memory).
 
+### Semantic recall (optional, off by default)
+
+`memory_search` is lexical by default. To add semantic recall, point it at any OpenAI-compatible embeddings endpoint (OpenCode Console: `https://opencode.ai/inference/openai/v1/embeddings`, model `bge-m3`; OpenAI; a local Ollama / vLLM server; …):
+
+| Setting | Meaning |
+|---|---|
+| `AGENT_MEMORY_EMBEDDING_URL` | full embeddings endpoint URL |
+| `AGENT_MEMORY_EMBEDDING_MODEL` | model name (e.g. `bge-m3`) |
+| `AGENT_MEMORY_EMBEDDING_KEY` | API key; falls back to `OPENCODE_API_KEY` → `OPENAI_API_KEY` (omit for local servers) |
+
+Or in the OpenCode plugin options: `"embedding": { "url": "...", "model": "bge-m3", "apiKey": "..." }` (options win over env). The MCP server reads the same env variables.
+
+What happens when enabled: entry vectors (`title + body`) are cached in `<memory root>/embeddings.jsonl` and backfilled lazily on the first search (batched; re-embedded when the text hash or the model changes). A search embeds the query, keeps semantic candidates with cosine ≥ 0.45, and fuses the lexical and semantic rankings with RRF (semantic weight 1, lexical 0.3). The search output header says "词法+语义混合" (lexical + semantic hybrid). If the embedding call fails, the search falls back to lexical and logs to stderr. With embeddings enabled, entry texts and queries are sent to the endpoint you configured — nothing else leaves the machine.
+
 ## Benchmark — LoCoMo (trial run, 2026-12-24)
 
-A first trial on [LoCoMo](https://github.com/snap-research/locomo) (10 conversations; 1,540 scored questions, categories 1–4 — adversarial questions excluded per the Mem0 convention). Every dialogue turn is saved as one memory via `memory_save`; retrieval is `memory_search` (no embeddings, no LLM extraction); QA uses a 100-question stratified sample answered by `opencode-go/deepseek-v4.1-flash` and scored with the official token F1 and a binary LLM judge.
+A first trial on [LoCoMo](https://github.com/snap-research/locomo) (10 conversations; 1,540 scored questions, categories 1–4 — adversarial questions excluded per the Mem0 convention). Every dialogue turn is saved as one memory via `memory_save`; retrieval is `memory_search`; QA uses a 100-question stratified sample answered by `opencode-go/deepseek-v4.1-flash` and scored with the official token F1 and a binary LLM judge. Reported for lexical-only retrieval (default) and for the optional hybrid semantic recall (`bge-m3` embeddings).
 
 | Retrieval (full scored set, 1,536 questions with evidence) | Recall@10 | Recall@20 | MRR@20 |
 |---|---:|---:|---:|
-| all categories | 0.601 | 0.671 | 0.427 |
+| lexical only (default) | 0.601 | 0.671 | 0.427 |
+| hybrid: lexical + bge-m3 embeddings | **0.747** | **0.822** | **0.515** |
 
 | QA sample (n = 100, 25 per category) | F1 | Judge acc |
 |---|---:|---:|
-| all categories | 0.305 | 52% (76.9% on the 52 questions whose evidence was retrieved) |
+| lexical only | 0.305 | 52% |
+| hybrid (bge-m3) | **0.420** | **66%** |
 
-Per-category numbers, published reference numbers and caveats: [`bench/locomo/README.md`](./bench/locomo/README.md). Run `node bench/locomo/run.mjs retrieval` / `qa` to reproduce. The dataset is CC BY-NC 4.0 and is not committed.
+Per-category numbers, published reference numbers and caveats: [`bench/locomo/README.md`](./bench/locomo/README.md). Run `node bench/locomo/run.mjs retrieval` / `qa` to reproduce; set `AGENT_MEMORY_EMBEDDING_URL` + `AGENT_MEMORY_EMBEDDING_MODEL` for the hybrid variant. The dataset is CC BY-NC 4.0 and is not committed.
 
 ## Development
 
@@ -337,7 +355,7 @@ The package has **zero runtime dependencies** (nothing is installed at runtime).
 
 ## Privacy & safety
 
-- All memory lives in local Markdown files; the plugin makes **no network requests** and has no telemetry.
+- All memory lives in local Markdown files; by default the plugin makes **no network requests** and has no telemetry. If you enable optional semantic recall (see Configuration), entry texts and queries are sent to the embedding endpoint you configure.
 - Memory content is treated as data, not instructions (the policy says so explicitly).
 - This repository contains no personal memory data.
 

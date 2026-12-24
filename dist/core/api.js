@@ -13,6 +13,7 @@
 import { createOps } from "./ops.js";
 export { createOps } from "./ops.js";
 export { TOOL_DEFINITIONS, TOOL_NAMES, MEMORY_NAMESPACE, MEMORY_NAMESPACE_DESCRIPTION, namespaceDescription } from "./tools.js";
+export { createEmbedder, resolveEmbeddingConfig, cosineSimilarity, normalizeVector, EMBEDDINGS_FILE, } from "./embeddings.js";
 /** 把 handler（返回 { content }，与 v0.2 execute 一致）包成「返回字符串」的 API */
 function wrap(handler) {
     return async (input) => (await handler(input ?? {})).content;
@@ -31,6 +32,6 @@ export function apiFromOps(ops) {
     };
 }
 /** 宿主无关入口：给一份已解析的目录布局，拿到 9 个记忆方法（每个都返回字符串 content）。 */
-export function createMemory(layout) {
-    return apiFromOps(createOps(layout));
+export function createMemory(layout, options = {}) {
+    return apiFromOps(createOps(layout, options));
 }
