@@ -30,7 +30,7 @@ The core is identical in both; the per-request hooks are OpenCode-specific (they
 |---|---|---|---|
 | `v0.1` | 2026-10 | single file (~1,750 lines) | initial version — archived |
 | `v0.2` | 2026-12 | 8 modules + 68 tests | OpenCode-only: modularization, domain guardrails, summaries, `memory_review`, evidence chain, hot-layer budget |
-| **`v0.3`** | 2026-12 | **`core/` + `adapters/opencode` + `adapters/mcp` + CLI + `dist/` + 97 tests** | **current**: host-agnostic core, MCP adapter, OpenCode adapter (same behavior), auto path detection, install/uninstall CLI & scripts, prebuilt JS (Node ≥18) |
+| **`v0.3`** | 2026-12 | **`core/` + `adapters/opencode` + `adapters/mcp` + CLI + `dist/` + 113 tests** | **current**: host-agnostic core, MCP adapter, OpenCode adapter (same behavior), auto path detection, install/uninstall CLI & scripts, prebuilt JS (Node ≥18) |
 
 See [CHANGELOG.md](./CHANGELOG.md) for details.
 
@@ -73,7 +73,7 @@ agent-memory-plugin/
     ├── instructions/      memory policy text (paste into AGENTS.md / CLAUDE.md; Chinese)
     ├── commands/          OpenCode slash commands (/remember /recall /memory)
     ├── memory-template/   README placed in a new memory root
-    ├── tests/             97 tests (node:test, temp-dir fixtures)
+    ├── tests/             113 tests (node:test, temp-dir fixtures)
     ├── install.ps1        OpenCode installer / uninstaller for Windows (script form)
     ├── install.sh         OpenCode installer / uninstaller for Linux & macOS (script form)
     └── test.ps1           test runner
@@ -363,7 +363,7 @@ Per-category numbers, published reference numbers and caveats: [`bench/locomo/RE
 ```bash
 npm install              # dev dependencies (TypeScript, @types/node) — build only
 npm run build            # compile v0.3/core + adapters/mcp + cli → dist/
-npm test                 # 97 tests (node --test "v0.3/tests/*.test.ts"), temp-dir fixtures, no real data touched
+npm test                 # 113 tests (node --test "v0.3/tests/*.test.ts"), temp-dir fixtures, no real data touched
 ```
 
 The package has **zero runtime dependencies** (nothing is installed at runtime). Windows: `powershell -ExecutionPolicy Bypass -File .\v0.3\test.ps1` (or `pwsh -File .\v0.3\test.ps1`).
