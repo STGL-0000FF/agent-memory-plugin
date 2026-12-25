@@ -163,7 +163,7 @@ async function runRetrieval(args) {
       embedding_model: embeddingConfig?.model ?? null,
       scored_categories: SCORED_CATEGORIES,
       excluded: "category 5 (adversarial) — excluded per the Mem0 / memory-benchmarks LoCoMo protocol",
-      plugin_version: "0.3.1",
+      plugin_version: "0.3.2",
       generated_at: new Date().toISOString(),
       elapsed_s: round((Date.now() - t0) / 1000, 1),
     },

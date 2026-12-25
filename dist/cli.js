@@ -6,6 +6,8 @@
  *   agent-memory-plugin [mcp] [--project <dir>] [--global <dir>]   启动 stdio MCP server（默认）
  *   agent-memory-plugin install [--config-dir <dir>]               安装 OpenCode 插件（等价 install.ps1 / install.sh）
  *   agent-memory-plugin uninstall [--config-dir <dir>] [--purge-data]
+ *   agent-memory-plugin review [--global <dir>] [--dry-run] [--if-due]   跑一次记忆复盘（等价 memory_review）
+ *   agent-memory-plugin schedule [--time HH:MM] [--every <days>] [--global <dir>] [--remove] [--status]
  *   agent-memory-plugin --help | -h
  *   agent-memory-plugin --version | -v
  *
@@ -13,12 +15,16 @@
  * 安装只拷贝 TS 源码（core/*.ts + adapters/opencode/index.ts），由 OpenCode 的 Bun 直接加载，
  * 不拷贝编译后的 dist。
  */
+import { execFileSync } from "node:child_process";
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, parse, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDirectRun, startServer } from "./adapters/mcp/server.js";
 import { PLUGIN_VERSION } from "./core/types.js";
+import { createOps } from "./core/ops.js";
+import { resolveGlobalMemoryRoot } from "./core/layout.js";
+import { SCHEDULE_TIME_PATTERN, clearReviewSchedule, localDate, readReviewStateFile, reviewStatePath, setReviewSchedule, } from "./core/review.js";
 export const CLI_NAME = "agent-memory-plugin";
 export const CLI_VERSION = PLUGIN_VERSION;
 export const MARKER_BEGIN = "<!-- memory:begin -->";
@@ -46,6 +52,9 @@ Commands:
   (none), mcp          start the stdio MCP server (default)
   install              install the OpenCode plugin into the OpenCode config dir
   uninstall            remove the OpenCode plugin (keeps memory data by default)
+  review               run one memory review (same as the memory_review tool)
+  schedule             install a Linux systemd timer that runs review when due:
+                       schedule --time 03:00 --every 7   (daily wake; runs only when next_due)
 
 MCP options (passed through to the server):
   --project <dir>      project directory (workspace) for project-tier memory
@@ -56,6 +65,15 @@ Install / uninstall options:
                        (default: $XDG_CONFIG_HOME/opencode, else ~/.config/opencode)
   --purge-data         with uninstall: also delete the memory store directory
 
+Review / schedule options:
+  --global <dir>       global memory root directory (default: AGENT_MEMORY_HOME / ~/.config/opencode/memory / ~/.agent-memory)
+  --dry-run            review: preview only; schedule: print systemd units and exit
+  --if-due             review: exit without running when today < next_due (used by the timer)
+  --time HH:MM         schedule: local time to wake (default 03:00)
+  --every <days>       schedule: review interval in days (default 7; 1 = every day)
+  --remove             schedule: remove the timer and re-enable the hook reminder
+  --status             schedule: show timer status and review-state schedule
+
 General:
   --help, -h           show this help
   --version, -v        print the version
@@ -64,7 +82,9 @@ Examples:
   npx -y ${CLI_NAME}
   npx -y ${CLI_NAME} install
   npx -y ${CLI_NAME} uninstall [--purge-data]
-  npx -y ${CLI_NAME} install --config-dir "D:\\some\\opencode"`;
+  npx -y ${CLI_NAME} install --config-dir "D:\\some\\opencode"
+  node dist/cli.js review --dry-run
+  node dist/cli.js schedule --time 03:00 --every 7`;
 function normalizeConfigDir(dir) {
     const resolved = resolve(dir);
     const root = parse(resolved).root;
@@ -431,8 +451,159 @@ function parseInstallArgs(args, allowPurge) {
     }
     return { ok: true, ...(configDir !== undefined ? { configDir } : {}), purgeData, help };
 }
+// ------------------------------------------------------------------ 定时自动复盘（Linux systemd timer）
+export const REVIEW_TIMER_NAME = "agent-memory-review.timer";
+export const REVIEW_SERVICE_NAME = "agent-memory-review.service";
+export const DEFAULT_REVIEW_TIME = "03:00";
+export const DEFAULT_REVIEW_EVERY_DAYS = 7;
+function quoteSystemdArg(value) {
+    return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+}
+/**
+ * 生成 systemd service + timer 单元内容（纯函数，方便测试）。
+ * timer 每天在 time 醒来（Persistent=true：关机错过会补跑）；`review --if-due` 只在 next_due 到期那天真正执行。
+ */
+export function buildReviewSystemdUnits(options) {
+    const exec = [
+        quoteSystemdArg(options.nodePath),
+        quoteSystemdArg(options.cliPath),
+        "review",
+        "--global",
+        quoteSystemdArg(options.globalRoot),
+        "--if-due",
+    ].join(" ");
+    const service = [
+        "[Unit]",
+        "Description=agent-memory periodic review (memory_review, runs only when due)",
+        "After=local-fs.target",
+        "",
+        "[Service]",
+        "Type=oneshot",
+        `ExecStart=${exec}`,
+        "",
+    ].join("\n");
+    const timer = [
+        "[Unit]",
+        `Description=agent-memory review scheduler (daily wake at ${options.time}, runs when due)`,
+        "",
+        "[Timer]",
+        `OnCalendar=*-*-* ${options.time}:00`,
+        "Persistent=true",
+        `Unit=${REVIEW_SERVICE_NAME}`,
+        "",
+        "[Install]",
+        "WantedBy=timers.target",
+        "",
+    ].join("\n");
+    return { service, timer };
+}
+function resolveSystemdScope(context) {
+    const platform = context.platform ?? process.platform;
+    if (platform !== "linux") {
+        throw new Error("scheduled review uses systemd (Linux only). On other systems keep the hook reminder + manual memory_review, " +
+            "or call `node dist/cli.js review --if-due` from your OS scheduler.");
+    }
+    const isRoot = context.isRoot ?? (typeof process.getuid === "function" ? process.getuid() === 0 : false);
+    if (context.systemdDir) {
+        return { dir: context.systemdDir, systemctl: isRoot ? ["systemctl"] : ["systemctl", "--user"] };
+    }
+    if (isRoot)
+        return { dir: "/etc/systemd/system", systemctl: ["systemctl"] };
+    const home = context.home ?? homedir();
+    return { dir: join(home, ".config", "systemd", "user"), systemctl: ["systemctl", "--user"] };
+}
+function defaultRunSystemctl(cmd, args) {
+    return execFileSync(cmd, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+}
+function resolveCliGlobalRoot(explicit) {
+    return resolveGlobalMemoryRoot({
+        directory: explicit,
+        env: process.env,
+        home: homedir(),
+    });
+}
+/** 安装 / 更新 systemd timer 并写入 review-state.json 的 schedule 标记（开启后钩子到期提醒停用）。 */
+export async function installReviewSchedule(options = {}) {
+    const log = options.log ?? ((line) => console.log(line));
+    const time = String(options.time ?? DEFAULT_REVIEW_TIME).trim();
+    if (!SCHEDULE_TIME_PATTERN.test(time)) {
+        throw new Error(`--time must be HH:MM (00:00–23:59), got: ${JSON.stringify(options.time)}`);
+    }
+    const everyDays = Number(options.everyDays ?? DEFAULT_REVIEW_EVERY_DAYS);
+    if (!Number.isFinite(everyDays) || everyDays < 1 || everyDays > 365) {
+        throw new Error(`--every must be an integer between 1 and 365, got: ${JSON.stringify(options.everyDays)}`);
+    }
+    const every = Math.round(everyDays);
+    const nodePath = options.nodePath ?? process.execPath;
+    const cliPath = options.cliPath ?? fileURLToPath(import.meta.url);
+    const globalRoot = options.globalRoot ?? resolveCliGlobalRoot();
+    const units = buildReviewSystemdUnits({ nodePath, cliPath, globalRoot, time });
+    if (options.dryRun) {
+        log(`# dry-run: would install ${REVIEW_SERVICE_NAME} + ${REVIEW_TIMER_NAME}`);
+        log(`# schedule: time=${time} every=${every} day(s) · global=${globalRoot}`);
+        log(`--- ${REVIEW_SERVICE_NAME} ---`);
+        log(units.service);
+        log(`--- ${REVIEW_TIMER_NAME} ---`);
+        log(units.timer);
+        return { timerPath: "", servicePath: "" };
+    }
+    const { dir, systemctl } = resolveSystemdScope(options);
+    const run = options.run ?? defaultRunSystemctl;
+    mkdirSync(dir, { recursive: true });
+    const servicePath = join(dir, REVIEW_SERVICE_NAME);
+    const timerPath = join(dir, REVIEW_TIMER_NAME);
+    writeFileSync(servicePath, units.service, "utf8");
+    writeFileSync(timerPath, units.timer, "utf8");
+    run(systemctl[0], [...systemctl.slice(1), "daemon-reload"]);
+    run(systemctl[0], [...systemctl.slice(1), "enable", "--now", REVIEW_TIMER_NAME]);
+    const state = await setReviewSchedule(globalRoot, { time, everyDays: every }, options.now ?? new Date());
+    log(`[ok] timer installed -> ${timerPath}`);
+    log(`     wakes daily at ${time}; runs review only when due (next_due: ${state.next_due}, every ${every} day(s))`);
+    log("     hook due-reminder is now disabled (the timer takes over); manual memory_review still works");
+    return { timerPath, servicePath, state };
+}
+/** 卸载 systemd timer 并清掉 schedule 标记（钩子到期提醒恢复）。 */
+export async function removeReviewSchedule(options) {
+    const log = options.log ?? ((line) => console.log(line));
+    let timerPath;
+    let dir;
+    let systemctl = [];
+    try {
+        const scope = resolveSystemdScope(options);
+        dir = scope.dir;
+        systemctl = scope.systemctl;
+    }
+    catch {
+        // 非 Linux / 没有 systemd：只清状态标记
+    }
+    if (dir && systemctl.length > 0) {
+        const run = options.run ?? defaultRunSystemctl;
+        timerPath = join(dir, REVIEW_TIMER_NAME);
+        const servicePath = join(dir, REVIEW_SERVICE_NAME);
+        try {
+            run(systemctl[0], [...systemctl.slice(1), "disable", "--now", REVIEW_TIMER_NAME]);
+        }
+        catch (error) {
+            log(`[skip] systemctl disable failed (ignored): ${errorMessage(error)}`);
+        }
+        for (const file of [timerPath, servicePath]) {
+            if (existsSync(file))
+                rmSync(file, { force: true });
+        }
+        try {
+            run(systemctl[0], [...systemctl.slice(1), "daemon-reload"]);
+        }
+        catch (error) {
+            log(`[skip] systemctl daemon-reload failed (ignored): ${errorMessage(error)}`);
+        }
+    }
+    const globalRoot = options.globalRoot ?? resolveCliGlobalRoot();
+    const state = await clearReviewSchedule(globalRoot, options.now ?? new Date());
+    log("[ok] schedule removed; hook due-reminder re-enabled (manual memory_review still works)");
+    return { ...(timerPath !== undefined ? { timerPath } : {}), state };
+}
 /** 运行 CLI；返回进程退出码（0 成功，2 参数错误，1 运行时错误） */
-export function runCli(argv, io = {}) {
+export async function runCli(argv, io = {}) {
     const out = io.out ?? ((line) => process.stdout.write(`${line}\n`));
     const err = io.err ?? ((line) => process.stderr.write(`${line}\n`));
     const first = argv[0];
@@ -460,6 +631,12 @@ export function runCli(argv, io = {}) {
         // 直接启动 MCP server 而不写 `mcp`：全部参数透传
         startServer({ argv: argv.slice() });
         return 0;
+    }
+    if (first === "review") {
+        return runReviewCommand(argv.slice(1), out, err);
+    }
+    if (first === "schedule") {
+        return runScheduleCommand(argv.slice(1), out, err);
     }
     if (first === "install") {
         const parsed = parseInstallArgs(argv.slice(1), false);
@@ -514,12 +691,187 @@ export function runCli(argv, io = {}) {
     err(CLI_USAGE);
     return 2;
 }
+async function runReviewCommand(args, out, err) {
+    let globalDir;
+    let dryRun = false;
+    let ifDue = false;
+    for (let i = 0; i < args.length; i++) {
+        const arg = args[i];
+        if (arg === undefined)
+            continue;
+        if (arg === "--help" || arg === "-h") {
+            out(CLI_USAGE);
+            return 0;
+        }
+        if (arg === "--dry-run") {
+            dryRun = true;
+            continue;
+        }
+        if (arg === "--if-due") {
+            ifDue = true;
+            continue;
+        }
+        if (arg === "--global") {
+            const value = args[i + 1];
+            if (value === undefined || value.trim() === "" || value.startsWith("--")) {
+                err("error: --global requires a directory");
+                return 2;
+            }
+            globalDir = value;
+            i++;
+            continue;
+        }
+        if (arg.startsWith("--global=")) {
+            const value = arg.slice("--global=".length);
+            if (value.trim() === "") {
+                err("error: --global requires a directory");
+                return 2;
+            }
+            globalDir = value;
+            continue;
+        }
+        err(`error: unknown option for review: ${arg}`);
+        return 2;
+    }
+    const globalRoot = resolveCliGlobalRoot(globalDir);
+    if (ifDue) {
+        const today = localDate(new Date());
+        const state = await readReviewStateFile(reviewStatePath(globalRoot), today);
+        // 没到期 → 跳过（timer 每天在指定时间醒来，只有 next_due 到期那天才真正执行）
+        if (state && today < state.next_due) {
+            out(`review not due yet: today ${today} < next_due ${state.next_due} (every ${state.interval_days} day(s)) — skipped`);
+            return 0;
+        }
+    }
+    try {
+        const ops = createOps({ globalRoot });
+        const result = await ops.handlers.review({ dry_run: dryRun });
+        out(result.content);
+        return result.content.startsWith("错误：") ? 1 : 0;
+    }
+    catch (error) {
+        err(`error: ${errorMessage(error)}`);
+        return 1;
+    }
+}
+async function runScheduleCommand(args, out, err) {
+    let time = DEFAULT_REVIEW_TIME;
+    let everyDays = DEFAULT_REVIEW_EVERY_DAYS;
+    let globalDir;
+    let remove = false;
+    let status = false;
+    let dryRun = false;
+    for (let i = 0; i < args.length; i++) {
+        const arg = args[i];
+        if (arg === undefined)
+            continue;
+        if (arg === "--help" || arg === "-h") {
+            out(CLI_USAGE);
+            return 0;
+        }
+        if (arg === "--remove") {
+            remove = true;
+            continue;
+        }
+        if (arg === "--status") {
+            status = true;
+            continue;
+        }
+        if (arg === "--dry-run") {
+            dryRun = true;
+            continue;
+        }
+        const takeValue = (name) => {
+            const value = args[i + 1];
+            if (value === undefined || value.trim() === "" || value.startsWith("--")) {
+                err(`error: ${name} requires a value`);
+                return null;
+            }
+            i++;
+            return value;
+        };
+        if (arg === "--time") {
+            const value = takeValue("--time");
+            if (value === null)
+                return 2;
+            time = value;
+            continue;
+        }
+        if (arg.startsWith("--time=")) {
+            time = arg.slice("--time=".length);
+            continue;
+        }
+        if (arg === "--every") {
+            const value = takeValue("--every");
+            if (value === null)
+                return 2;
+            everyDays = Number(value);
+            continue;
+        }
+        if (arg.startsWith("--every=")) {
+            everyDays = Number(arg.slice("--every=".length));
+            continue;
+        }
+        if (arg === "--global") {
+            const value = takeValue("--global");
+            if (value === null)
+                return 2;
+            globalDir = value;
+            continue;
+        }
+        if (arg.startsWith("--global=")) {
+            globalDir = arg.slice("--global=".length);
+            continue;
+        }
+        err(`error: unknown option for schedule: ${arg}`);
+        return 2;
+    }
+    const globalRoot = resolveCliGlobalRoot(globalDir);
+    if (status) {
+        const today = localDate(new Date());
+        const state = await readReviewStateFile(reviewStatePath(globalRoot), today);
+        if (state?.schedule?.enabled) {
+            out(`schedule: enabled · ${state.schedule.time} every ${state.schedule.every_days} day(s) · next_due ${state.next_due} · last_run ${state.last_run ?? "never"}`);
+        }
+        else {
+            out(`schedule: not enabled · hook reminder ${state ? "active" : "no review-state yet"} · next_due ${state?.next_due ?? "-"}`);
+        }
+        try {
+            const { systemctl } = resolveSystemdScope({});
+            const run = defaultRunSystemctl;
+            const active = run(systemctl[0], [...systemctl.slice(1), "is-active", REVIEW_TIMER_NAME]).trim();
+            out(`systemd timer: ${REVIEW_TIMER_NAME} → ${active}`);
+        }
+        catch (error) {
+            out(`systemd timer: unavailable (${errorMessage(error)})`);
+        }
+        return 0;
+    }
+    try {
+        if (remove) {
+            await removeReviewSchedule({ globalRoot, log: out });
+            return 0;
+        }
+        await installReviewSchedule({
+            time,
+            everyDays,
+            globalRoot,
+            log: out,
+            ...(dryRun ? { dryRun: true } : {}),
+        });
+        return 0;
+    }
+    catch (error) {
+        err(`error: ${errorMessage(error)}`);
+        return 1;
+    }
+}
 function errorMessage(error) {
     return error?.message ?? String(error);
 }
 // 仅作为脚本入口运行时执行（被 import 时不产生副作用）
 if (isDirectRun(import.meta.url)) {
-    const code = runCli(process.argv.slice(2));
+    const code = await runCli(process.argv.slice(2));
     if (code !== 0)
         process.exitCode = code;
 }

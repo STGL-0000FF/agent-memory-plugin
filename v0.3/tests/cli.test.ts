@@ -340,11 +340,11 @@ test("uninstallOpenCode: 新建安装后卸载（保留 memory）也不留空 AG
 test("dist/cli.js: --version / --help / 未知命令退出码", { skip: !HAS_DIST }, () => {
   const version = spawnSync(process.execPath, [DIST_CLI, "--version"], { encoding: "utf8" })
   assert.equal(version.status, 0)
-  assert.equal(version.stdout.trim(), "0.3.1")
+  assert.equal(version.stdout.trim(), "0.3.2")
 
   const shortVersion = spawnSync(process.execPath, [DIST_CLI, "-v"], { encoding: "utf8" })
   assert.equal(shortVersion.status, 0)
-  assert.equal(shortVersion.stdout.trim(), "0.3.1")
+  assert.equal(shortVersion.stdout.trim(), "0.3.2")
 
   const help = spawnSync(process.execPath, [DIST_CLI, "--help"], { encoding: "utf8" })
   assert.equal(help.status, 0)
@@ -467,7 +467,7 @@ test("dist MCP: cli 无参数 / mcp 子命令 / server.js 直接运行都只启�
       const init = messages.find((m) => m.id === 1)
       assert.ok(init, `${label}: missing initialize response`)
       assert.equal(init.result.serverInfo.name, "agent-memory")
-      assert.equal(init.result.serverInfo.version, "0.3.1")
+      assert.equal(init.result.serverInfo.version, "0.3.2")
       const list = messages.find((m) => m.id === 2)
       assert.ok(list, `${label}: missing tools/list response`)
       assert.equal(list.result.tools.length, 9)

@@ -36,7 +36,7 @@ See [CHANGELOG.md](./CHANGELOG.md) for details.
 
 ### Versioning
 
-Releases follow [Semantic Versioning](https://semver.org/): the current line is `0.3.x` — patch releases (`0.3.1`, `0.3.2`, …) carry documentation, test and bug fixes; a new feature bumps the minor version (e.g. `0.4.0`). The version in `package.json`, `PLUGIN_VERSION` and the git tags (`v0.3.1`, …) are kept in sync, and every release is recorded in [CHANGELOG.md](./CHANGELOG.md). The `v0.1/`, `v0.2/`, `v0.3/` folders hold the source of each minor line (`v0.3/` is current).
+Releases follow [Semantic Versioning](https://semver.org/): the current line is `0.3.x` — patch releases (`0.3.1`, `0.3.2`, …) carry documentation, test and bug fixes (and small incremental improvements); a larger new feature bumps the minor version (e.g. `0.4.0`). The version in `package.json`, `PLUGIN_VERSION` and the git tags (`v0.3.1`, …) are kept in sync, and every release is recorded in [CHANGELOG.md](./CHANGELOG.md). The `v0.1/`, `v0.2/`, `v0.3/` folders hold the source of each minor line (`v0.3/` is current).
 
 ## Features
 
@@ -92,7 +92,7 @@ The repo ships a **prebuilt `dist/`** (compiled JavaScript) — the CLI and MCP 
 
 ```bash
 node dist/cli.js --help
-node dist/cli.js --version      # 0.3.1
+node dist/cli.js --version      # 0.3.2
 ```
 
 > **No clone?** With `git` + Node ≥18, npm's git support can run the CLI straight from GitHub (the first run is slower — npm prepares a temporary build environment): `npx -y github:STGL-0000FF/agent-memory-plugin --version`.
@@ -324,6 +324,23 @@ Or in the OpenCode plugin options: `"embedding": { "url": "...", "model": "bge-m
 
 What happens when enabled: entry vectors (`title + body`) are cached in `<memory root>/embeddings.jsonl` and backfilled lazily on the first search (batched; re-embedded when the text hash or the model changes). A search embeds the query, keeps semantic candidates with cosine ≥ 0.45, and fuses the lexical and semantic rankings with RRF (semantic weight 1, lexical 0.3). The search output header says "词法+语义混合" (lexical + semantic hybrid). If the embedding call fails, the search falls back to lexical and logs to stderr. With embeddings enabled, entry texts and queries are sent to the endpoint you configured — nothing else leaves the machine.
 
+### Scheduled review (Linux server, optional)
+
+On a PC that is not always on, `memory_review` stays manual: the OpenCode context hook reminds you when the interval is due, and you run `memory_review` yourself. On an always-on Linux server you can let a systemd timer run it for you:
+
+```bash
+node dist/cli.js schedule --time 03:00 --every 7   # wake daily at 03:00; run only when due (every 7 days)
+node dist/cli.js schedule --time 03:00 --every 1   # run every day at 03:00
+node dist/cli.js schedule --status                 # timer + review-state overview
+node dist/cli.js schedule --remove                 # uninstall timer, hook reminder back on
+node dist/cli.js review                            # manual run (same as the memory_review tool)
+```
+
+- `--time HH:MM` (default `03:00`) and `--every <days>` (default `7`, `1` = every day) are yours to pick. The systemd timer wakes daily at `--time` (`Persistent=true` catches up after downtime); `review --if-due` actually runs only when `next_due` has arrived.
+- Installing the timer writes a `schedule` field into `review-state.json`, which **disables the OpenCode context-hook due reminder** (the timer takes over). The manual `memory_review` tool and `cli review` keep working.
+- `schedule --dry-run` prints the generated systemd units (`agent-memory-review.service` / `.timer`) without touching the system.
+- Windows / macOS desktops: keep the hook reminder + manual `memory_review` (or call `node dist/cli.js review --if-due` from the OS scheduler).
+
 ## Benchmark — LoCoMo (trial run, 2026-12-24)
 
 A first trial on [LoCoMo](https://github.com/snap-research/locomo) (10 conversations; 1,540 scored questions, categories 1–4 — adversarial questions excluded per the Mem0 convention). Every dialogue turn is saved as one memory via `memory_save`; retrieval is `memory_search`; QA uses a 100-question stratified sample answered by `opencode-go/deepseek-v4.1-flash` and scored with the official token F1 and a binary LLM judge. Reported for lexical-only retrieval (default) and for the optional hybrid semantic recall (`bge-m3` embeddings).
@@ -354,7 +371,7 @@ The package has **zero runtime dependencies** (nothing is installed at runtime).
 
 - **`SyntaxError` / `Unknown file extension ".ts"`** when starting the MCP server or the tests → your Node is too old for the TypeScript source (`v0.3/*.ts`). Use the prebuilt `dist/` files (Node ≥18) or upgrade to Node ≥22.18 / 23+.
 - **MCP host lists no tools** → check the host's MCP log (the server logs to stderr). With the `npx github:` variant the first launch can take ~20 s while npm prepares the package; run `npx -y github:STGL-0000FF/agent-memory-plugin --version` once in a terminal first, or use the cloned `dist/` path (starts instantly).
-- **OpenCode doesn't show the memory tools** → run `opencode service restart`; confirm `~/.config/opencode/plugins/memory/index.ts` exists and that `~/.config/opencode/AGENTS.md` contains the `<!-- memory:begin -->` … `<!-- memory:end -->` block; check the OpenCode log for `[memory] v0.3.1 loaded`.
+- **OpenCode doesn't show the memory tools** → run `opencode service restart`; confirm `~/.config/opencode/plugins/memory/index.ts` exists and that `~/.config/opencode/AGENTS.md` contains the `<!-- memory:begin -->` … `<!-- memory:end -->` block; check the OpenCode log for `[memory] v0.3.2 loaded`.
 - **Project memory lands in the wrong folder** (MCP hosts) → set `AGENT_MEMORY_PROJECT_DIR` (or pass `--project <dir>`) explicitly.
 
 ## Privacy & safety

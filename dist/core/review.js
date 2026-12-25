@@ -55,6 +55,8 @@ export const PROMOTED_TITLE_PREFIX = "跨项目共性：";
 /** 只有 pinned_by 等于该值的 pin 才是 review 自动 pin 的 */
 export const REVIEW_PIN_SOURCE = "review";
 const REPORT_MAX_LINES = 20;
+/** 本地时间 HH:MM（00:00–23:59） */
+export const SCHEDULE_TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 // ------------------------------------------------------------------ 基础工具
 function errorText(error) {
     return error?.message ?? String(error);
@@ -185,12 +187,23 @@ export function normalizeReviewState(raw, today) {
     const sigs = Array.isArray(obj.promoted_signatures)
         ? obj.promoted_signatures.filter((item) => typeof item === "string" && item.length > 0)
         : [];
+    let schedule;
+    if (obj.schedule && typeof obj.schedule === "object" && !Array.isArray(obj.schedule)) {
+        const rawSchedule = obj.schedule;
+        const time = typeof rawSchedule.time === "string" ? rawSchedule.time.trim() : "";
+        if (rawSchedule.enabled === true && SCHEDULE_TIME_PATTERN.test(time)) {
+            const rawEvery = Number(rawSchedule.every_days);
+            const every = Number.isFinite(rawEvery) && rawEvery >= 1 && rawEvery <= 365 ? Math.round(rawEvery) : interval;
+            schedule = { enabled: true, time, every_days: every };
+        }
+    }
     return {
         interval_days: interval,
         last_run: lastRun,
         next_due: nextDue,
         last_reminded_date: lastReminded,
         promoted_signatures: Array.from(new Set(sigs)),
+        ...(schedule ? { schedule } : {}),
     };
 }
 export async function readReviewStateFile(path, today) {
@@ -255,6 +268,49 @@ export async function ensureReviewState(globalRoot, now = new Date()) {
         return null;
     }
 }
+/**
+ * 启用 / 更新定时自动复盘（服务器场景）：写 review-state.json 的 schedule 字段，
+ * 并把 interval_days 设为 every_days、按 last_run 重算 next_due（不早于今天）。
+ * 启用后 context 钩子的到期提醒自动停用（dueReminder 看到 schedule.enabled 返回 null）。
+ */
+export async function setReviewSchedule(globalRoot, options, now = new Date()) {
+    const time = String(options.time ?? "").trim();
+    if (!SCHEDULE_TIME_PATTERN.test(time)) {
+        throw new Error(`时间格式应为 HH:MM（00:00–23:59），收到：${JSON.stringify(options.time)}`);
+    }
+    const everyDays = Number(options.everyDays);
+    if (!Number.isFinite(everyDays) || everyDays < 1 || everyDays > 365) {
+        throw new Error(`间隔天数应为 1–365 的整数，收到：${JSON.stringify(options.everyDays)}`);
+    }
+    const every = Math.round(everyDays);
+    const today = localDate(now);
+    await ensureReviewState(globalRoot, now);
+    const path = reviewStatePath(globalRoot);
+    const existing = (await readReviewStateFile(path, today)) ?? defaultReviewState(today);
+    const fromLastRun = existing.last_run ? addDays(existing.last_run, every) : today;
+    const state = {
+        ...existing,
+        interval_days: every,
+        last_reminded_date: null,
+        next_due: fromLastRun < today ? today : fromLastRun,
+        schedule: { enabled: true, time, every_days: every },
+    };
+    await writeReviewState(globalRoot, state, path);
+    clearReviewRemindCache(path);
+    return state;
+}
+/** 关闭定时自动复盘：移除 schedule 字段（context 钩子到期提醒恢复）。 */
+export async function clearReviewSchedule(globalRoot, now = new Date()) {
+    const today = localDate(now);
+    await ensureReviewState(globalRoot, now);
+    const path = reviewStatePath(globalRoot);
+    const existing = (await readReviewStateFile(path, today)) ?? defaultReviewState(today);
+    const { schedule: _schedule, ...rest } = existing;
+    const state = { ...rest };
+    await writeReviewState(globalRoot, state, path);
+    clearReviewRemindCache(path);
+    return state;
+}
 // ------------------------------------------------------------------ 到点提醒（T7-10）
 export function reviewReminderMessage(state) {
     const last = state.last_run ?? "从未";
@@ -267,6 +323,9 @@ export function reviewReminderMessage(state) {
  */
 export function dueReminder(state, today) {
     if (!state)
+        return null;
+    // 开了定时自动复盘（服务器场景）→ 钩子不再提醒，由定时任务在到期时自动跑
+    if (state.schedule?.enabled)
         return null;
     if (!isDateString(today) || !isDateString(state.next_due))
         return null;
@@ -1388,6 +1447,8 @@ export async function runReview(options) {
             next_due: addDays(today, existingState.interval_days),
             last_reminded_date: null,
             promoted_signatures: trimmedSignatures,
+            // 保留定时任务标记（别因为跑了一次复盘就丢）
+            ...(existingState.schedule ? { schedule: existingState.schedule } : {}),
         };
         const reportMarkdown = renderReport({
             now,

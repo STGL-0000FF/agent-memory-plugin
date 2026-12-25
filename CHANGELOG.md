@@ -1,5 +1,13 @@
 # 变更记录
 
+## 0.3.2 — 2026-12-25
+
+- **定时自动复盘（服务器场景）**：新增 CLI `review`（跑一次 `memory_review`；`--if-due` 只在到期时执行、`--dry-run` 预览、`--global <dir>`）与 `schedule`（`--time HH:MM` 默认 03:00、`--every <days>` 默认 7（1 = 每天）、`--status`、`--remove`、`--dry-run`）。
+  Linux 上 `schedule` 生成并启用 systemd timer `agent-memory-review.timer` + `agent-memory-review.service`（每天 `--time` 醒来，`Persistent=true`；`review --if-due` 仅在 `next_due` 到期那天真正执行）。
+- **`review-state.json` 新增 `schedule` 字段**：开启定时复盘后，OpenCode context 钩子的到期提醒**停用**（由定时任务接管）；`schedule --remove` 清掉标记后提醒恢复；`memory_review` / `runReview` 写回状态时保留该字段。**手动 `memory_review` 工具原样保留**（PC 用户继续「钩子提醒 + 手动跑」）。
+- **版本号**：0.3.2（`package.json` / `PLUGIN_VERSION` / `SERVER_VERSION` / 测试断言 / README 示例）。
+- **测试**：112 个（新增 `tests/schedule.test.ts` 8 个：schedule 解析、提醒停用、set/clear、runReview 保留 schedule、systemd 单元内容、注入式 install/remove、dist CLI `review`/`schedule`）。
+
 ## 0.3.1 — 2026-12-24（patch）
 
 - 文档：README 新增「版本规则 / Versioning」小节（SemVer：`0.3.1`、`0.3.2`… 为 patch 小修；新功能升 minor 如 `0.4.0`，发版前确认）。

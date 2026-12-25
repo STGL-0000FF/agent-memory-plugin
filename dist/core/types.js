@@ -1,5 +1,5 @@
 /** 插件版本：改动时同步更新 CHANGELOG.md；setup 在服务日志打印，INDEX.md 头部也带 */
-export const PLUGIN_VERSION = "0.3.1";
+export const PLUGIN_VERSION = "0.3.2";
 /** 内置种子域（推断用；新域不需要登记，写出第一条就自动存在） */
 export const DEFAULT_DOMAINS = [
     "environment",

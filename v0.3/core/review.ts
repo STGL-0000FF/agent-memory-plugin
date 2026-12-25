@@ -79,7 +79,23 @@ export type ReviewState = {
   next_due: string
   last_reminded_date: string | null
   promoted_signatures: string[]
+  /**
+   * 定时自动复盘（服务器场景，由 CLI `schedule` 安装 systemd timer 时写入）。
+   * 启用时 context 钩子的到期提醒不再触发（避免和定时任务重复）；手动 memory_review 不受影响。
+   */
+  schedule?: ReviewSchedule
 }
+
+export type ReviewSchedule = {
+  enabled: boolean
+  /** 本地时间 HH:MM（24 小时制，定时器每天在这个点醒来；是否真跑看 next_due） */
+  time: string
+  /** 间隔天数（= interval_days） */
+  every_days: number
+}
+
+/** 本地时间 HH:MM（00:00–23:59） */
+export const SCHEDULE_TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
 
 export type EntryStat = {
   group: string
@@ -296,12 +312,24 @@ export function normalizeReviewState(raw: unknown, today: string): ReviewState |
   const sigs = Array.isArray(obj.promoted_signatures)
     ? obj.promoted_signatures.filter((item): item is string => typeof item === "string" && item.length > 0)
     : []
+  let schedule: ReviewSchedule | undefined
+  if (obj.schedule && typeof obj.schedule === "object" && !Array.isArray(obj.schedule)) {
+    const rawSchedule = obj.schedule as Record<string, unknown>
+    const time = typeof rawSchedule.time === "string" ? rawSchedule.time.trim() : ""
+    if (rawSchedule.enabled === true && SCHEDULE_TIME_PATTERN.test(time)) {
+      const rawEvery = Number(rawSchedule.every_days)
+      const every =
+        Number.isFinite(rawEvery) && rawEvery >= 1 && rawEvery <= 365 ? Math.round(rawEvery) : interval
+      schedule = { enabled: true, time, every_days: every }
+    }
+  }
   return {
     interval_days: interval,
     last_run: lastRun,
     next_due: nextDue,
     last_reminded_date: lastReminded,
     promoted_signatures: Array.from(new Set(sigs)),
+    ...(schedule ? { schedule } : {}),
   }
 }
 
@@ -364,6 +392,55 @@ export async function ensureReviewState(globalRoot: string, now: Date = new Date
   }
 }
 
+/**
+ * 启用 / 更新定时自动复盘（服务器场景）：写 review-state.json 的 schedule 字段，
+ * 并把 interval_days 设为 every_days、按 last_run 重算 next_due（不早于今天）。
+ * 启用后 context 钩子的到期提醒自动停用（dueReminder 看到 schedule.enabled 返回 null）。
+ */
+export async function setReviewSchedule(
+  globalRoot: string,
+  options: { time: string; everyDays: number },
+  now: Date = new Date(),
+): Promise<ReviewState> {
+  const time = String(options.time ?? "").trim()
+  if (!SCHEDULE_TIME_PATTERN.test(time)) {
+    throw new Error(`时间格式应为 HH:MM（00:00–23:59），收到：${JSON.stringify(options.time)}`)
+  }
+  const everyDays = Number(options.everyDays)
+  if (!Number.isFinite(everyDays) || everyDays < 1 || everyDays > 365) {
+    throw new Error(`间隔天数应为 1–365 的整数，收到：${JSON.stringify(options.everyDays)}`)
+  }
+  const every = Math.round(everyDays)
+  const today = localDate(now)
+  await ensureReviewState(globalRoot, now)
+  const path = reviewStatePath(globalRoot)
+  const existing = (await readReviewStateFile(path, today)) ?? defaultReviewState(today)
+  const fromLastRun = existing.last_run ? addDays(existing.last_run, every) : today
+  const state: ReviewState = {
+    ...existing,
+    interval_days: every,
+    last_reminded_date: null,
+    next_due: fromLastRun < today ? today : fromLastRun,
+    schedule: { enabled: true, time, every_days: every },
+  }
+  await writeReviewState(globalRoot, state, path)
+  clearReviewRemindCache(path)
+  return state
+}
+
+/** 关闭定时自动复盘：移除 schedule 字段（context 钩子到期提醒恢复）。 */
+export async function clearReviewSchedule(globalRoot: string, now: Date = new Date()): Promise<ReviewState> {
+  const today = localDate(now)
+  await ensureReviewState(globalRoot, now)
+  const path = reviewStatePath(globalRoot)
+  const existing = (await readReviewStateFile(path, today)) ?? defaultReviewState(today)
+  const { schedule: _schedule, ...rest } = existing
+  const state: ReviewState = { ...rest }
+  await writeReviewState(globalRoot, state, path)
+  clearReviewRemindCache(path)
+  return state
+}
+
 // ------------------------------------------------------------------ 到点提醒（T7-10）
 
 export function reviewReminderMessage(state: ReviewState): string {
@@ -382,6 +459,8 @@ export type ReminderDecision = { message: string; nextState: ReviewState }
  */
 export function dueReminder(state: ReviewState | null | undefined, today: string): ReminderDecision | null {
   if (!state) return null
+  // 开了定时自动复盘（服务器场景）→ 钩子不再提醒，由定时任务在到期时自动跑
+  if (state.schedule?.enabled) return null
   if (!isDateString(today) || !isDateString(state.next_due)) return null
   if (today < state.next_due) return null
   if (state.last_reminded_date === today) return null
@@ -1604,6 +1683,8 @@ export async function runReview(options: ReviewOptions): Promise<ReviewResult> {
       next_due: addDays(today, existingState.interval_days),
       last_reminded_date: null,
       promoted_signatures: trimmedSignatures,
+      // 保留定时任务标记（别因为跑了一次复盘就丢）
+      ...(existingState.schedule ? { schedule: existingState.schedule } : {}),
     }
     const reportMarkdown = renderReport({
       now,

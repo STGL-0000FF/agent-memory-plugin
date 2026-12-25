@@ -36,7 +36,7 @@
 
 ### 版本规则
 
-遵循 [语义化版本（SemVer）](https://semver.org/lang/zh-CN/)：当前 minor 线为 `0.3.x`——patch 版（`0.3.1`、`0.3.2`…）只含文档、测试与 bug 修复；新增功能升 minor（如 `0.4.0`）。`package.json`、`PLUGIN_VERSION` 与 git tag（`v0.3.1` 等）保持同步，每次发版都记入 [CHANGELOG.md](./CHANGELOG.md)。`v0.1/`、`v0.2/`、`v0.3/` 目录是各 minor 线的源码（`v0.3/` 为当前）。
+遵循 [语义化版本（SemVer）](https://semver.org/lang/zh-CN/)：当前 minor 线为 `0.3.x`——patch 版（`0.3.1`、`0.3.2`…）含文档、测试、bug 修复与小步增量改进；较大的新功能升 minor（如 `0.4.0`）。`package.json`、`PLUGIN_VERSION` 与 git tag（`v0.3.1` 等）保持同步，每次发版都记入 [CHANGELOG.md](./CHANGELOG.md)。`v0.1/`、`v0.2/`、`v0.3/` 目录是各 minor 线的源码（`v0.3/` 为当前）。
 
 ## 特性
 
@@ -92,7 +92,7 @@ cd agent-memory-plugin
 
 ```bash
 node dist/cli.js --help
-node dist/cli.js --version      # 0.3.1
+node dist/cli.js --version      # 0.3.2
 ```
 
 > **不想 clone？** 只要有 `git` + Node ≥18，可以用 npm 的 git 支持直接从 GitHub 运行（首次较慢，npm 会准备临时构建环境）：`npx -y github:STGL-0000FF/agent-memory-plugin --version`。
@@ -324,6 +324,23 @@ OpenCode 插件选项（在 `opencode.json` 里用对象形式传）：
 
 启用后：每条记忆（`title + body`）的向量缓存在 `<memory 根>/embeddings.jsonl`，首次检索时惰性批量回填（内容 hash 或模型变了自动重算）；检索时把查询也算成向量，余弦 ≥ 0.45 的进入语义候选，再和词法排序做 RRF 融合（语义权重 1、词法 0.3）；命中的输出头会标「词法+语义混合」。embedding 调用失败时自动回退纯词法并打 stderr 日志。启用后条目文本与查询词会发给你配置的 embedding 接口，其他数据不出本机。
 
+### 定时自动复盘（Linux 服务器，可选）
+
+普通 PC 不常开机：`memory_review` 保持手动——OpenCode 的 context 钩子在到期时提醒你，你自己跑。长期在线的 Linux 服务器可以交给 systemd 定时器自动跑：
+
+```bash
+node dist/cli.js schedule --time 03:00 --every 7   # 每天 03:00 醒来，到期（每 7 天）才真正执行
+node dist/cli.js schedule --time 03:00 --every 1   # 每天 03:00 都执行
+node dist/cli.js schedule --status                 # 看定时器与 review-state 概览
+node dist/cli.js schedule --remove                 # 卸掉定时器，钩子提醒恢复
+node dist/cli.js review                            # 手动跑一次（等价 memory_review 工具）
+```
+
+- `--time HH:MM`（默认 `03:00`）和 `--every <天>`（默认 `7`，`1` = 每天）由用户自己定。systemd timer 每天在 `--time` 醒来（`Persistent=true`，关机错过会补跑）；`review --if-due` 只在 `next_due` 到期时真正执行。
+- 安装定时器会往 `review-state.json` 写 `schedule` 字段，**OpenCode 的 context 钩子到期提醒随之停用**（由定时任务接管）；手动 `memory_review` 工具和 `cli review` 照常可用。
+- `schedule --dry-run` 只打印生成的 systemd 单元（`agent-memory-review.service` / `.timer`），不动系统。
+- Windows / macOS 桌面：继续用钩子提醒 + 手动 `memory_review`（或在系统计划任务里调 `node dist/cli.js review --if-due`）。
+
 ## Benchmark — LoCoMo（试水，2026-12-24）
 
 在 [LoCoMo](https://github.com/snap-research/locomo) 上的第一次试跑（10 段对话；计分题 1,540 道，类别 1–4，对抗题按 Mem0 的惯例排除）。每轮对话用 `memory_save` 存成一条记忆，检索用 `memory_search`；QA 用 100 题分层抽样，由 `opencode-go/deepseek-v4.1-flash` 作答，按官方 token F1 + 二值 LLM 判分计分。分别报告纯词法检索（默认）和可选混合语义召回（`bge-m3` embeddings）。
@@ -354,7 +371,7 @@ npm test                 # 97 个用例（node --test "v0.3/tests/*.test.ts"）�
 
 - **启动 MCP server 或测试报 `SyntaxError` / `Unknown file extension ".ts"`** → Node 版本太旧，跑不了 TS 源码（`v0.3/*.ts`）。用预构建的 `dist/`（Node ≥18），或升级到 Node ≥22.18 / 23+。
 - **MCP 宿主里看不到工具** → 看宿主的 MCP 日志（server 日志打到 stderr）。用 `npx github:` 方式首次启动可能要 ~20 秒（npm 在准备包）：先在终端跑一次 `npx -y github:STGL-0000FF/agent-memory-plugin --version`，或者用 clone 后的 `dist/` 路径（秒启动）。
-- **OpenCode 里看不到记忆工具** → 跑 `opencode service restart`；确认 `~/.config/opencode/plugins/memory/index.ts` 存在、`~/.config/opencode/AGENTS.md` 里有 `<!-- memory:begin -->` … `<!-- memory:end -->` 段；看 OpenCode 日志里有没有 `[memory] v0.3.1 loaded`。
+- **OpenCode 里看不到记忆工具** → 跑 `opencode service restart`；确认 `~/.config/opencode/plugins/memory/index.ts` 存在、`~/.config/opencode/AGENTS.md` 里有 `<!-- memory:begin -->` … `<!-- memory:end -->` 段；看 OpenCode 日志里有没有 `[memory] v0.3.2 loaded`。
 - **项目记忆写到了错的目录**（MCP 宿主）→ 显式设 `AGENT_MEMORY_PROJECT_DIR`（或传 `--project <dir>`）。
 
 ## 隐私与安全
