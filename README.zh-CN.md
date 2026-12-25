@@ -92,7 +92,7 @@ cd agent-memory-plugin
 
 ```bash
 node dist/cli.js --help
-node dist/cli.js --version      # 0.3.2
+node dist/cli.js --version      # 0.3.3
 ```
 
 > **不想 clone？** 只要有 `git` + Node ≥18，可以用 npm 的 git 支持直接从 GitHub 运行（首次较慢，npm 会准备临时构建环境）：`npx -y github:STGL-0000FF/agent-memory-plugin --version`。
@@ -338,6 +338,7 @@ node dist/cli.js review                            # 手动跑一次（等价 me
 
 - `--time HH:MM`（默认 `03:00`）和 `--every <天>`（默认 `7`，`1` = 每天）由用户自己定。systemd timer 每天在 `--time` 醒来（`Persistent=true`，关机错过会补跑）；`review --if-due` 只在 `next_due` 到期时真正执行。
 - 安装定时器会往 `review-state.json` 写 `schedule` 字段，**OpenCode 的 context 钩子到期提醒随之停用**（由定时任务接管）；手动 `memory_review` 工具和 `cli review` 照常可用。
+- 到期提醒文案里会顺带告诉用户两种选择：想改提醒周期可直接手动改 `review-state.json` 的 `interval_days` / `next_due`（默认 7 天）；想要自动跑就用 `node dist/cli.js schedule --time 03:00 --every 7`（开启后钩子提醒自动停用）。
 - `schedule --dry-run` 只打印生成的 systemd 单元（`agent-memory-review.service` / `.timer`），不动系统。
 - Windows / macOS 桌面：继续用钩子提醒 + 手动 `memory_review`（或在系统计划任务里调 `node dist/cli.js review --if-due`）。
 
@@ -371,7 +372,7 @@ npm test                 # 97 个用例（node --test "v0.3/tests/*.test.ts"）�
 
 - **启动 MCP server 或测试报 `SyntaxError` / `Unknown file extension ".ts"`** → Node 版本太旧，跑不了 TS 源码（`v0.3/*.ts`）。用预构建的 `dist/`（Node ≥18），或升级到 Node ≥22.18 / 23+。
 - **MCP 宿主里看不到工具** → 看宿主的 MCP 日志（server 日志打到 stderr）。用 `npx github:` 方式首次启动可能要 ~20 秒（npm 在准备包）：先在终端跑一次 `npx -y github:STGL-0000FF/agent-memory-plugin --version`，或者用 clone 后的 `dist/` 路径（秒启动）。
-- **OpenCode 里看不到记忆工具** → 跑 `opencode service restart`；确认 `~/.config/opencode/plugins/memory/index.ts` 存在、`~/.config/opencode/AGENTS.md` 里有 `<!-- memory:begin -->` … `<!-- memory:end -->` 段；看 OpenCode 日志里有没有 `[memory] v0.3.2 loaded`。
+- **OpenCode 里看不到记忆工具** → 跑 `opencode service restart`；确认 `~/.config/opencode/plugins/memory/index.ts` 存在、`~/.config/opencode/AGENTS.md` 里有 `<!-- memory:begin -->` … `<!-- memory:end -->` 段；看 OpenCode 日志里有没有 `[memory] v0.3.3 loaded`。
 - **项目记忆写到了错的目录**（MCP 宿主）→ 显式设 `AGENT_MEMORY_PROJECT_DIR`（或传 `--project <dir>`）。
 
 ## 隐私与安全

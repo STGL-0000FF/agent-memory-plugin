@@ -1,5 +1,10 @@
 # 变更记录
 
+## 0.3.3 — 2026-12-25
+
+- **到期提醒文案补说明**（OpenCode context 钩子）：提醒用户跑 `memory_review` 的同时，告诉用户两点——① 提醒周期默认 7 天、可手动改（编辑 `review-state.json` 的 `interval_days` / `next_due`）；② 也支持定时自动执行（`node dist/cli.js schedule --time 03:00 --every 7`，时间/周期自选），开启后本钩子提醒自动停用。
+- 版本号 0.3.3；测试 113 个（新增 1 个提醒文案用例）。
+
 ## 0.3.2 — 2026-12-25
 
 - **定时自动复盘（服务器场景）**：新增 CLI `review`（跑一次 `memory_review`；`--if-due` 只在到期时执行、`--dry-run` 预览、`--global <dir>`）与 `schedule`（`--time HH:MM` 默认 03:00、`--every <days>` 默认 7（1 = 每天）、`--status`、`--remove`、`--dry-run`）。

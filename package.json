@@ -1,6 +1,6 @@
 {
   "name": "agent-memory-plugin",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Host-agnostic long-term memory plugin for coding agents: OpenCode adapter (9 tools + hooks) and a zero-dependency stdio MCP server. Plain Markdown on disk, local-first.",
   "license": "MIT",
   "type": "module",

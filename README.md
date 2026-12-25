@@ -92,7 +92,7 @@ The repo ships a **prebuilt `dist/`** (compiled JavaScript) — the CLI and MCP 
 
 ```bash
 node dist/cli.js --help
-node dist/cli.js --version      # 0.3.2
+node dist/cli.js --version      # 0.3.3
 ```
 
 > **No clone?** With `git` + Node ≥18, npm's git support can run the CLI straight from GitHub (the first run is slower — npm prepares a temporary build environment): `npx -y github:STGL-0000FF/agent-memory-plugin --version`.
@@ -338,6 +338,7 @@ node dist/cli.js review                            # manual run (same as the mem
 
 - `--time HH:MM` (default `03:00`) and `--every <days>` (default `7`, `1` = every day) are yours to pick. The systemd timer wakes daily at `--time` (`Persistent=true` catches up after downtime); `review --if-due` actually runs only when `next_due` has arrived.
 - Installing the timer writes a `schedule` field into `review-state.json`, which **disables the OpenCode context-hook due reminder** (the timer takes over). The manual `memory_review` tool and `cli review` keep working.
+- The due-reminder text itself tells the user both options: change the reminder interval by hand (`review-state.json` → `interval_days` / `next_due`, default 7 days), or switch to the scheduled timer (which then turns the hook reminder off).
 - `schedule --dry-run` prints the generated systemd units (`agent-memory-review.service` / `.timer`) without touching the system.
 - Windows / macOS desktops: keep the hook reminder + manual `memory_review` (or call `node dist/cli.js review --if-due` from the OS scheduler).
 
@@ -371,7 +372,7 @@ The package has **zero runtime dependencies** (nothing is installed at runtime).
 
 - **`SyntaxError` / `Unknown file extension ".ts"`** when starting the MCP server or the tests → your Node is too old for the TypeScript source (`v0.3/*.ts`). Use the prebuilt `dist/` files (Node ≥18) or upgrade to Node ≥22.18 / 23+.
 - **MCP host lists no tools** → check the host's MCP log (the server logs to stderr). With the `npx github:` variant the first launch can take ~20 s while npm prepares the package; run `npx -y github:STGL-0000FF/agent-memory-plugin --version` once in a terminal first, or use the cloned `dist/` path (starts instantly).
-- **OpenCode doesn't show the memory tools** → run `opencode service restart`; confirm `~/.config/opencode/plugins/memory/index.ts` exists and that `~/.config/opencode/AGENTS.md` contains the `<!-- memory:begin -->` … `<!-- memory:end -->` block; check the OpenCode log for `[memory] v0.3.2 loaded`.
+- **OpenCode doesn't show the memory tools** → run `opencode service restart`; confirm `~/.config/opencode/plugins/memory/index.ts` exists and that `~/.config/opencode/AGENTS.md` contains the `<!-- memory:begin -->` … `<!-- memory:end -->` block; check the OpenCode log for `[memory] v0.3.3 loaded`.
 - **Project memory lands in the wrong folder** (MCP hosts) → set `AGENT_MEMORY_PROJECT_DIR` (or pass `--project <dir>`) explicitly.
 
 ## Privacy & safety

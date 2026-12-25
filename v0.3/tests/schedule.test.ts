@@ -57,6 +57,16 @@ test("dueReminder: 开启 schedule 后即使到期也不提醒；没有 schedule
   assert.equal(dueReminder(scheduled, today), null, "开了定时任务后钩子不再提醒")
 })
 
+test("提醒文案：提示可手动改周期（interval_days）+ 可用 schedule 定时自动（开启后钩子停用）", () => {
+  const due = dueReminder(defaultReviewState("2026-12-21"), "2026-12-28")
+  assert.ok(due)
+  assert.ok(due.message.includes("周期 7 天"))
+  assert.ok(due.message.includes("interval_days"))
+  assert.ok(due.message.includes("next_due"))
+  assert.ok(due.message.includes("node dist/cli.js schedule"))
+  assert.ok(due.message.includes("停用"))
+})
+
 test("setReviewSchedule / clearReviewSchedule: 写 schedule + interval_days + 重算 next_due；clear 移除", async () => {
   const { dir, cleanup } = await makeTempDir("gm-sched-")
   try {

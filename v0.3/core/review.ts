@@ -447,7 +447,11 @@ export function reviewReminderMessage(state: ReviewState): string {
   const last = state.last_run ?? "从未"
   return (
     `⏰ 记忆复盘到期（上次 ${last}，周期 ${state.interval_days} 天）：` +
-    "请在本轮回复开头提醒用户跑记忆复盘（调用 memory_review 即可）。只提醒这一句，不要替用户跑。"
+    "请在本轮回复开头提醒用户跑记忆复盘（调用 memory_review 即可）；同时告诉用户两点：" +
+    `① 这个提醒的周期默认 7 天（当前 ${state.interval_days} 天），可以手动改：编辑 review-state.json 里的 interval_days，` +
+    "next_due 为下次到期日；" +
+    "② 也支持定时自动执行：运行 `node dist/cli.js schedule --time 03:00 --every 7`（几点、几天一跑自选），" +
+    "开启后本钩子提醒会自动停用。只提醒，不要替用户跑。"
   )
 }
 

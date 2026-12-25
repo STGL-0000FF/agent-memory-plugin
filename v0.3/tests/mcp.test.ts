@@ -150,7 +150,7 @@ test("MCP stdio server: initialize → tools/list → memory_save → memory_sea
     assert.equal(init.jsonrpc, "2.0")
     assert.equal(init.result.protocolVersion, "2025-06-18")
     assert.deepEqual(init.result.capabilities, { tools: {} })
-    assert.deepEqual(init.result.serverInfo, { name: "agent-memory", version: "0.3.2" })
+    assert.deepEqual(init.result.serverInfo, { name: "agent-memory", version: "0.3.3" })
     assert.equal(typeof init.result.instructions, "string")
     assert.ok(init.result.instructions.length > 10)
 
