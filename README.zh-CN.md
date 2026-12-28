@@ -36,7 +36,7 @@
 
 ### 版本规则
 
-遵循 [语义化版本（SemVer）](https://semver.org/lang/zh-CN/)：当前 minor 线为 `0.3.x`——patch 版（`0.3.1`、`0.3.2`…）含文档、测试、bug 修复与小步增量改进；较大的新功能升 minor（如 `0.4.0`）。`package.json`、`PLUGIN_VERSION` 与 git tag（`v0.3.1` 等）保持同步，每次发版都记入 [CHANGELOG.md](./CHANGELOG.md)。`v0.1/`、`v0.2/`、`v0.3/` 目录是各 minor 线的源码（`v0.3/` 为当前）。
+版本号分四段：**大型功能**更新第二位加一、**小型功能**更新第三位加一、**修 bug** 第四位加一。`package.json`、`PLUGIN_VERSION`、`SERVER_VERSION` 与 git tag（`v0.3.4` 等）保持同步，每次发版都记入 [CHANGELOG.md](./CHANGELOG.md)。`v0.1/`、`v0.2/`、`v0.3/` 目录是各 minor 线的源码（`v0.3/` 为当前）。
 
 ## 特性
 

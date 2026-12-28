@@ -36,7 +36,7 @@ See [CHANGELOG.md](./CHANGELOG.md) for details.
 
 ### Versioning
 
-Releases follow [Semantic Versioning](https://semver.org/): the current line is `0.3.x` — patch releases (`0.3.1`, `0.3.2`, …) carry documentation, test and bug fixes (and small incremental improvements); a larger new feature bumps the minor version (e.g. `0.4.0`). The version in `package.json`, `PLUGIN_VERSION` and the git tags (`v0.3.1`, …) are kept in sync, and every release is recorded in [CHANGELOG.md](./CHANGELOG.md). The `v0.1/`, `v0.2/`, `v0.3/` folders hold the source of each minor line (`v0.3/` is current).
+Version numbers have four parts: a **large feature** update bumps the second number, a **small feature** update bumps the third, and a **bug fix** bumps the fourth. `package.json`, `PLUGIN_VERSION`, `SERVER_VERSION` and the git tags (`v0.3.4`, …) are kept in sync, and every release is recorded in [CHANGELOG.md](./CHANGELOG.md). The `v0.1/`, `v0.2/`, `v0.3/` folders hold the source of each minor line (`v0.3/` is current).
 
 ## Features
 
