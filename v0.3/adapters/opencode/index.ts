@@ -19,7 +19,7 @@ import type { PluginOptions } from "../../core/types.ts"
 import { resolveLayout } from "../../core/layout.ts"
 import { createOps } from "../../core/ops.ts"
 import { createEmbedder, resolveEmbeddingConfig } from "../../core/embeddings.ts"
-import { MEMORY_NAMESPACE, TOOL_DEFINITIONS, namespaceDescription } from "../../core/tools.ts"
+import { MEMORY_NAMESPACE, namespaceDescription, toolDefinitionsFor } from "../../core/tools.ts"
 import { ensureReviewState, maybeRemindReview, registerProject, renderHotLayer } from "../../core/review.ts"
 
 // ------------------------------------------------------------------- 会话钩子：意图识别
@@ -63,7 +63,9 @@ export default Plugin.define({
     if (embeddingConfig) {
       console.log(`[memory] semantic recall enabled · ${embeddingConfig.model}`)
     }
-    const ops = createOps(layout, embedder ? { embedder } : {})
+    // toolRefStyle: "opencode" → 工具描述 / 工具输出 / 热层标题里的 memory_<name> 全部渲染成
+    // Code Mode 实际路径 tools.memory.<name>（tools.memory_search 不存在，写成平铺名会报 Unknown tool）
+    const ops = createOps(layout, { embedder, toolRefStyle: "opencode" })
     const { globalStore, projectStore } = ops
 
     // 记忆复盘（T7-10）：初始化 review-state.json（缺失时 next_due = today + 7d）；
@@ -82,12 +84,13 @@ export default Plugin.define({
     }
 
     // 9 个工具：schema / 描述 / 逻辑全部来自 core，这里只按 TOOL_DEFINITIONS 注册
+    // 描述按 OpenCode 渲染：memory_<name> → tools.memory.<name>（与 Code Mode 实际调用路径一致）
     await ctx.tool.transform((editor) => {
       editor.namespace({
         name: MEMORY_NAMESPACE,
         description: namespaceDescription(ops.rootsLine()),
       })
-      for (const def of TOOL_DEFINITIONS) {
+      for (const def of toolDefinitionsFor("opencode")) {
         editor.add({
           name: def.name,
           description: def.description,
@@ -105,20 +108,20 @@ export default Plugin.define({
      */
     await ctx.session.hook("prompt", (event) => {
       const text = event.prompt.text ?? ""
-      if (!text || text.includes(MEMORY_HINT) || text.includes("memory_save")) return
+      if (!text || text.includes(MEMORY_HINT) || text.includes("memory_save") || text.includes("tools.memory.save")) return
 
       if (WRITE_INTENT.test(text)) {
         event.prompt.text =
           `${text}\n\n${MEMORY_HINT} 这条消息里出现了要求记忆的字眼。如果用户确实是在要求你记住某件事` +
-          "（而不是在讨论记忆功能本身），立即调用 memory_save 落盘：自己判断 scope=global 还是 project，" +
+          "（而不是在讨论记忆功能本身），立即调用 tools.memory.save 落盘：自己判断 scope=global 还是 project，" +
           "不要只回复「好的 / 收到」。若内容不该记（密钥、临时状态等），说明原因。"
         return
       }
 
       if (RECALL_INTENT.test(text)) {
         event.prompt.text =
-          `${text}\n\n${MEMORY_HINT} 用户在询问记忆内容。先调用 memory_search（默认两层都查），` +
-          "必要时用 memory_list 扫标题或用 memory_read 读全文，再回答；确实没有再直说没有，不要编造。"
+          `${text}\n\n${MEMORY_HINT} 用户在询问记忆内容。先调用 tools.memory.search（默认两层都查），` +
+          "必要时用 tools.memory.list 扫标题或用 tools.memory.read 读全文，再回答；确实没有再直说没有，不要编造。"
       }
     })
 
@@ -161,6 +164,7 @@ export default Plugin.define({
           title: row.entry.title,
           pinnedBy: row.entry.pinnedBy,
         })),
+        { toolRefStyle: "opencode" },
       )
       if (!rendered.text) return
       event.system.push({ type: "text", text: rendered.text })

@@ -32,7 +32,7 @@ OpenCode 为这个仓库保存的项目级长期记忆，只在当前项目生�
 
 - 默认被 git 忽略（同目录 \`.gitignore\` 内容为 \`*\`）；想让队友共享，删掉那个 \`.gitignore\` 即可。
 - \`entries/<id>.md\` 每条记忆一个文件，\`archive/\` 是被删除的条目，\`INDEX.md\` 是自动生成的索引。
-- 一般不需要手动维护，由 agent 通过 \`memory_save\` / \`memory_search\` 等工具读写。
+- 一般不需要手动维护，由 agent 通过记忆工具读写（OpenCode Code Mode：\`tools.memory.save\` / \`tools.memory.search\` 等；MCP 宿主：\`memory_save\` / \`memory_search\`）。
 `
 
 function configDirectory(): string {

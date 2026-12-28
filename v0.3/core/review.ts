@@ -33,6 +33,8 @@ import { domainOf, suggestDomainMerges } from "./domain.ts"
 import { Store } from "./storage.ts"
 import { formatSourceSummary, summarizeSources } from "./source.ts"
 import type { SourceSummary } from "./source.ts"
+import { formatToolRefs, toolRef } from "./tools.ts"
+import type { ToolRefStyle } from "./tools.ts"
 
 // ------------------------------------------------------------------ 常量（阈值都可调）
 
@@ -178,6 +180,8 @@ export type ReviewOptions = {
   dryRun?: boolean
   projectsPath?: string
   statePath?: string
+  /** 报告里工具名的写法（默认 mcp = memory_<name>；OpenCode 适配器传 "opencode" → tools.memory.<name>） */
+  toolRefStyle?: ToolRefStyle
 }
 
 // ------------------------------------------------------------------ 基础工具
@@ -447,7 +451,7 @@ export function reviewReminderMessage(state: ReviewState): string {
   const last = state.last_run ?? "从未"
   return (
     `⏰ 记忆复盘到期（上次 ${last}，周期 ${state.interval_days} 天）：` +
-    "请在本轮回复开头提醒用户跑记忆复盘（调用 memory_review 即可）；同时告诉用户两点：" +
+    `请在本轮回复开头提醒用户跑记忆复盘（调用 ${toolRef("review", "opencode")} 即可）；同时告诉用户两点：` +
     `① 这个提醒的周期默认 7 天（当前 ${state.interval_days} 天），可以手动改：编辑 review-state.json 里的 interval_days，` +
     "next_due 为下次到期日；" +
     "② 也支持定时自动执行：运行 `node dist/cli.js schedule --time 03:00 --every 7`（几点、几天一跑自选），" +
@@ -724,12 +728,13 @@ function hotSuffix(hiddenAuto: number): string {
  * - 有自动 pin 未展示 → 追加 `\n…（还有 N 条自动 pin 未展示）`（N 只算自动 pin）。放不下下一条时停止（至少放得下已接受的）；
  * - 没有任何 pinned 行 → text = ""（不注入）。
  */
-export function renderHotLayer(rows: HotLayerRow[]): HotLayerRender {
+export function renderHotLayer(rows: HotLayerRow[], options: { toolRefStyle?: ToolRefStyle } = {}): HotLayerRender {
   if (rows.length === 0) return { text: "", shownManual: [], shownAuto: [], hiddenAuto: [], shown: [] }
   const manual = rows.filter((row) => row.pinnedBy !== REVIEW_PIN_SOURCE)
   const auto = rows.filter((row) => row.pinnedBy === REVIEW_PIN_SOURCE)
 
-  const lines = [HOT_HEADER]
+  // 标题里的「正文用 memory_read 读」按宿主改写：OpenCode → tools.memory.read（默认 mcp 保持平铺名）
+  const lines = [formatToolRefs(HOT_HEADER, options.toolRefStyle ?? "mcp")]
   const shownManual: string[] = []
   for (const row of manual) {
     lines.push(hotLineText(row))
@@ -821,7 +826,7 @@ function buildPromotedEntry(
     }
   }
   const bodyLines: string[] = [
-    "多个项目层出现同一主题，由记忆复盘（memory_review）自动晋升为全局共性条目。",
+    "多个项目层出现同一主题，由记忆复盘自动晋升为全局共性条目。",
     `晋升签名: ${signature}`,
     "",
     "来源：",
@@ -1701,6 +1706,7 @@ export async function runReview(options: ReviewOptions): Promise<ReviewResult> {
       candidates,
       errors,
       sourceSummary,
+      toolRefStyle: options.toolRefStyle,
     })
     try {
       await mkdir(join(globalRoot, REVIEW_REPORT_DIR), { recursive: true })
@@ -1732,7 +1738,19 @@ export async function runReview(options: ReviewOptions): Promise<ReviewResult> {
       try {
         await atomicWrite(
           reportPath,
-          renderReport({ now, dryRun, stateBefore, stateAfter: state, groups, stats, changes, candidates, errors, sourceSummary }),
+          renderReport({
+            now,
+            dryRun,
+            stateBefore,
+            stateAfter: state,
+            groups,
+            stats,
+            changes,
+            candidates,
+            errors,
+            sourceSummary,
+            toolRefStyle: options.toolRefStyle,
+          }),
         )
       } catch {
         // 忽略：报告已尽力
@@ -1780,6 +1798,7 @@ type ReportInput = {
   candidates: ReviewCandidates
   errors: string[]
   sourceSummary?: SourceSummary
+  toolRefStyle?: ToolRefStyle
 }
 
 function pct(value: number): string {
@@ -1788,6 +1807,7 @@ function pct(value: number): string {
 
 function renderReport(input: ReportInput): string {
   const { changes, candidates, stats, groups, errors, dryRun, now, stateAfter, sourceSummary } = input
+  const ref = (name: Parameters<typeof toolRef>[0]): string => toolRef(name, input.toolRefStyle ?? "mcp")
   const lines: string[] = []
   const heading = `# 记忆复盘报告 · ${localDate(now)} ${localTime(now)}`
   lines.push(heading, "")
@@ -1863,7 +1883,7 @@ function renderReport(input: ReportInput): string {
   lines.push(`- 该建摘要（域内 active 非摘要 ≥${SUMMARY_SUGGEST_MIN} 条且无 active 摘要，${candidates.summarySuggestions.length} 个域）：`)
   for (const item of candidates.summarySuggestions) {
     lines.push(
-      `  - [${item.label}] ${item.domain}：${item.count} 条 → memory_save({ scope: "${item.tier}", type: "summary", domain: "${item.domain}", covers: ${JSON.stringify(item.covers)}, ... })`,
+      `  - [${item.label}] ${item.domain}：${item.count} 条 → ${ref("save")}({ scope: "${item.tier}", type: "summary", domain: "${item.domain}", covers: ${JSON.stringify(item.covers)}, ... })`,
     )
   }
   lines.push(`- 孤儿域跳过（${candidates.orphanSkipped.length}）：`)
@@ -1906,14 +1926,14 @@ function renderReport(input: ReportInput): string {
   }
 
   lines.push("## 回滚提示", "")
-  lines.push("- pin / unpin / 合并 / 改 domain / related 回写：覆盖前旧版本在 `<层根>/history/<id>/<时间>.md`，把它拷回 `entries/<id>.md` 即恢复；INDEX.md 可重建（再跑 memory_audit 可确认一致）。")
+  lines.push(`- pin / unpin / 合并 / 改 domain / related 回写：覆盖前旧版本在 \`<层根>/history/<id>/<时间>.md\`，把它拷回 \`entries/<id>.md\` 即恢复；INDEX.md 可重建（再跑 ${ref("audit")} 可确认一致）。`)
   lines.push("- 归档（遗忘）：文件在 `<层根>/archive/<id>@<时间戳>.md`，去掉 `@时间戳` 移回 `<层根>/entries/<id>.md` 即恢复。")
   if (changes.promoted.some((item) => item.created)) {
     lines.push(
       `- 跨项目晋升新建：${changes.promoted
         .filter((item) => item.created)
         .map((item) => item.globalId)
-        .join("、")} —— 用 memory_delete({ id, scope: \"global\" }) 归档即可，并把来源条目 related 里的该 id 去掉。`,
+        .join("、")} —— 用 ${ref("delete")}({ id, scope: \"global\" }) 归档即可，并把来源条目 related 里的该 id 去掉。`,
     )
   }
   lines.push("- 想重新评估已晋升的主题：删掉 review-state.json 里对应 promoted_signatures 签名即可。")

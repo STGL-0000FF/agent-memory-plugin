@@ -1,5 +1,14 @@
 # 变更记录
 
+## 0.3.4 — 2026-12-28
+
+- **OpenCode Code Mode 工具名文案修正**（反馈：v0.3.3 / OpenCode 2.6.7 下文案仍写裸 `memory_search`，模型照抄成 `tools.memory_search(...)` → `Unknown tool 'memory_search'. Did you mean tools.memory.search?`）：
+  - `v0.3/instructions/AGENTS.md`（并入用户 `AGENTS.md` 的策略段）与 `v0.3/commands/*.md`（斜杠命令）统一改写为 Code Mode 实际路径 `tools.memory.<name>`；开头注明 9 个工具都在 `memory` 命名空间下、没有 `tools.memory_search` 这种平铺写法，并说明 MCP 宿主里的平铺名 `memory_<name>` 对应关系；
+  - OpenCode 适配层 prompt 钩子提示文案（save / recall）改为 `tools.memory.save` / `tools.memory.search` / `tools.memory.list` / `tools.memory.read`；
+  - `core/tools.ts` 新增 `toolRef` / `formatToolRefs` / `toolDefinitionsFor(style)`：命名空间说明直接写 Code Mode 路径；9 个工具描述（含 schema 字段 description）在 OpenCode 侧渲染为 `tools.memory.<name>`；`core/ops.ts` 工具输出/错误文案（`toolRefStyle: "opencode"`）、热层标题（`renderHotLayer`）、到期提醒（`tools.memory.review`）、复盘报告里的工具名同步按宿主渲染；
+  - MCP 适配层不变：工具名仍是平铺 `memory_<name>`，`SERVER_INSTRUCTIONS` 与工具描述保持原样。
+- 版本号 0.3.4；测试 **116** 个（新增 `tests/opencode.test.ts` 3 个用例：断言 OpenCode 文案不再出现平铺工具名、MCP 保持平铺名）。
+
 ## 0.3.3 — 2026-12-25
 
 - **到期提醒文案补说明**（OpenCode context 钩子）：提醒用户跑 `memory_review` 的同时，告诉用户两点——① 提醒周期默认 7 天、可手动改（编辑 `review-state.json` 的 `interval_days` / `next_due`）；② 也支持定时自动执行（`node dist/cli.js schedule --time 03:00 --every 7`，时间/周期自选），开启后本钩子提醒自动停用。

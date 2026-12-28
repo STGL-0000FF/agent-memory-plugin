@@ -17,6 +17,7 @@ import { Store } from "./storage.js";
 import { expandNeedles, idfWeights, poolOf, scoreEntry } from "./search.js";
 import { runReview } from "./review.js";
 import { captureSource, checkSource, formatSourceSummary, normalizeSourceInput, resolveSourceUpdate, summarizeSources, } from "./source.js";
+import { toolRef } from "./tools.js";
 import { DEFAULT_EMBEDDING_MIN_SCORE, contentHash, cosineSimilarity, embeddingText, normalizeVector, readVectorCache, writeVectorCache, } from "./embeddings.js";
 // ------------------------------------------------------------------- 共享常量 / helper
 /** 整词/词边界匹配（ASCII 字母数字算词内字符）；needle 短于 2 一律不匹配。 */
@@ -35,7 +36,7 @@ function hasWholeMatch(haystack, needle) {
         from = at + 1;
     }
 }
-const SEARCH_OMIT_NOTE = (omitted) => `\n\n…（输出过长，已省略 ${omitted} 条；用更精确的 query、tags、limit 缩小范围，或用 memory_read 读单条。）`;
+const SEARCH_OMIT_NOTE = (omitted, readTool) => `\n\n…（输出过长，已省略 ${omitted} 条；用更精确的 query、tags、limit 缩小范围，或用 ${readTool} 读单条。）`;
 /** domain 参数非法时的统一提示（域名允许中文，见 domain.ts 的 normalizeDomain） */
 const invalidDomainMessage = (value) => `错误：domain「${value}」不合法：只允许小写字母、数字、中文和短横线（空格/下划线会转成短横线；1-32 字符，以字母、数字或中文开头）。`;
 /** 混合检索 RRF 常量：score = lexW/(K+lexRank) + semW/(K+semRank)，词法权重要小（语义为主，词法微调）。 */
@@ -45,6 +46,8 @@ export const HYBRID_SEM_WEIGHT = 1;
 export function createOps(layout, options = {}) {
     const currentProject = layout.currentProject;
     const embedder = options.embedder;
+    const toolStyle = options.toolRefStyle ?? "mcp";
+    const ref = (name) => toolRef(name, toolStyle);
     const globalStore = new Store("global", layout.globalRoot);
     const projectStore = layout.projectRoot ? new Store("project", layout.projectRoot) : undefined;
     // 顺序有意义：项目层在前，表示「同分时项目层更具体、优先」。
@@ -357,7 +360,7 @@ export function createOps(layout, options = {}) {
                 const elsewhere = await find(requestedId);
                 const hint = elsewhere.length
                     ? `该 id 在「${elsewhere[0].store.label}记忆」里，请把 scope 改成 ${elsewhere[0].store.tier} 再试。`
-                    : "可以先 memory_list 查看现有 id。";
+                    : `可以先 ${ref("list")} 查看现有 id。`;
                 return { content: `错误：${target.label}记忆里找不到条目 ${requestedId}。${hint}` };
             }
             let sourceNote = "";
@@ -506,13 +509,13 @@ export function createOps(layout, options = {}) {
         if (domainNote)
             lines.push(domainNote);
         if (created.entry.pinned) {
-            lines.push("已设为热层：这条的标题会注入上下文（OpenCode 每次请求；MCP 宿主在会话开始时经 instructions 注入；正文仍用 memory_read 读）。");
+            lines.push(`已设为热层：这条的标题会注入上下文（OpenCode 每次请求；MCP 宿主在会话开始时经 instructions 注入；正文仍用 ${ref("read")} 读）。`);
         }
         if (supersededNote)
             lines.push(supersededNote.trim());
         if (similar.length > 0) {
             lines.push("", "注意：发现可能重复的条目。是同一件事就带 id 覆盖更新；如果只是层级判断需要修正，" +
-                "用 memory_move 把已有的那条搬到正确的层，别重复记两遍。");
+                `用 ${ref("move")} 把已有的那条搬到正确的层，别重复记两遍。`);
             for (const item of similar)
                 lines.push(`- [${item.store.label}] ${item.entry.id} — ${item.entry.title}`);
         }
@@ -632,7 +635,7 @@ export function createOps(layout, options = {}) {
         if (hits.length === 0) {
             return {
                 content: `没有找到与「${query}」相关的记忆（当前共 ${total} 条）。\n` +
-                    `如果确信记过：换几个关键词再搜一次，或用 memory_list 扫标题/标签（★ = 热层）。\n${rootsLine()}`,
+                    `如果确信记过：换几个关键词再搜一次，或用 ${ref("list")} 扫标题/标签（★ = 热层）。\n${rootsLine()}`,
             };
         }
         const activeSummariesByKey = new Map();
@@ -697,11 +700,11 @@ export function createOps(layout, options = {}) {
         const header = hybridHits !== undefined
             ? detailed
                 ? `命中 ${resultHits.length} 条（当前共 ${total} 条，检索范围 ${input.scope ?? "all"}，词法+语义混合）：`
-                : `命中 ${resultHits.length} 条（标题级，当前共 ${total} 条，词法+语义混合）。要摘要加 snippet:true，要全文用 memory_read：`
+                : `命中 ${resultHits.length} 条（标题级，当前共 ${total} 条，词法+语义混合）。要摘要加 snippet:true，要全文用 ${ref("read")}：`
             : scored.length > 0
                 ? detailed
                     ? `命中 ${resultHits.length} 条（当前共 ${total} 条，检索范围 ${input.scope ?? "all"}）：`
-                    : `命中 ${resultHits.length} 条（标题级，当前共 ${total} 条）。要摘要加 snippet:true，要全文用 memory_read：`
+                    : `命中 ${resultHits.length} 条（标题级，当前共 ${total} 条）。要摘要加 snippet:true，要全文用 ${ref("read")}：`
                 : `没有精确命中，以下是按标签/标题匹配的弱相关结果（共 ${total} 条，建议换关键词再试）：`;
         const fullContent = `${header}\n\n${blocks.join("\n")}`;
         let content = fullContent;
@@ -714,7 +717,7 @@ export function createOps(layout, options = {}) {
                 const block = blocks[index];
                 const separatorLength = kept.length === 0 ? 2 : 1;
                 const omittedAfter = totalBlocks - (index + 1);
-                const noteLength = omittedAfter > 0 ? SEARCH_OMIT_NOTE(omittedAfter).length : 0;
+                const noteLength = omittedAfter > 0 ? SEARCH_OMIT_NOTE(omittedAfter, ref("read")).length : 0;
                 const candidateLength = used + separatorLength + block.length + noteLength;
                 if (kept.length > 0 && candidateLength > SEARCH_OUTPUT_LIMIT)
                     break;
@@ -722,7 +725,7 @@ export function createOps(layout, options = {}) {
                 used += separatorLength + block.length;
             }
             const omitted = totalBlocks - kept.length;
-            content = `${header}\n\n${kept.join("\n")}${omitted > 0 ? SEARCH_OMIT_NOTE(omitted) : ""}`;
+            content = `${header}\n\n${kept.join("\n")}${omitted > 0 ? SEARCH_OMIT_NOTE(omitted, ref("read")) : ""}`;
         }
         return { content };
     };
@@ -840,7 +843,7 @@ export function createOps(layout, options = {}) {
                         newer.push(coverId);
                 }
                 if (newer.length > 0) {
-                    staleNotes.push(`⚠️ 摘要可能过期：有 ${newer.length} 条被覆盖条目比它新（如 ${newer.slice(0, 3).join("、")}），建议更新摘要（可 memory_save 带 id 覆盖）。`);
+                    staleNotes.push(`⚠️ 摘要可能过期：有 ${newer.length} 条被覆盖条目比它新（如 ${newer.slice(0, 3).join("、")}），建议更新摘要（可 ${ref("save")} 带 id 覆盖）。`);
                 }
             }
         }
@@ -1215,7 +1218,7 @@ export function createOps(layout, options = {}) {
             for (const [domain, bucket] of ordered) {
                 const covers = JSON.stringify(bucket.active.map((entry) => entry.id));
                 summarySuggestions.push(`   - [${store.label}] ${domain} 域 active ${bucket.active.length} 条且无摘要，建议建摘要（可直接照抄）：`);
-                summarySuggestions.push(`     memory_save({ scope: "${store.tier}", type: "summary", domain: "${domain}", ` +
+                summarySuggestions.push(`     ${ref("save")}({ scope: "${store.tier}", type: "summary", domain: "${domain}", ` +
                     `title: "域摘要·${domain}：…", covers: ${covers}, ` +
                     `content: "写 ~200 字：本域覆盖什么 + 关键结论 + 易踩坑" })`);
             }

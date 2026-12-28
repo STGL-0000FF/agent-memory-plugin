@@ -33,8 +33,8 @@ updated: 2026-10-15T07:30:12.000Z
 
 ## 怎么用
 
-- 平常不用手动动这里的文件，由 agent 通过 `memory_save` / `memory_search` / `memory_list` /
-  `memory_read` / `memory_delete` 维护；
+- 平常不用手动动这里的文件，由 agent 通过记忆工具维护（OpenCode Code Mode：`tools.memory.save` /
+  `tools.memory.search` / `tools.memory.list` / `tools.memory.read` / `tools.memory.delete` 等；MCP 宿主：`memory_save` 等）；
 - 想手写一条也可以：新建 `entries/<id>.md`，id 唯一即可，下次写入时 `INDEX.md` 会刷新；
 - 想整体备份或迁移：直接对 `memory/` 做 git 或拷贝；
 - 想清空全部全局记忆：删掉 `entries/` 下的文件即可。

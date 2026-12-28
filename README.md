@@ -30,7 +30,7 @@ The core is identical in both; the per-request hooks are OpenCode-specific (they
 |---|---|---|---|
 | `v0.1` | 2026-10 | single file (~1,750 lines) | initial version — archived |
 | `v0.2` | 2026-12 | 8 modules + 68 tests | OpenCode-only: modularization, domain guardrails, summaries, `memory_review`, evidence chain, hot-layer budget |
-| **`v0.3`** | 2026-12 | **`core/` + `adapters/opencode` + `adapters/mcp` + CLI + `dist/` + 113 tests** | **current**: host-agnostic core, MCP adapter, OpenCode adapter (same behavior), auto path detection, install/uninstall CLI & scripts, prebuilt JS (Node ≥18) |
+| **`v0.3`** | 2026-12 | **`core/` + `adapters/opencode` + `adapters/mcp` + CLI + `dist/` + 116 tests** | **current**: host-agnostic core, MCP adapter, OpenCode adapter (same behavior), auto path detection, install/uninstall CLI & scripts, prebuilt JS (Node ≥18) |
 
 See [CHANGELOG.md](./CHANGELOG.md) for details.
 
@@ -73,7 +73,7 @@ agent-memory-plugin/
     ├── instructions/      memory policy text (paste into AGENTS.md / CLAUDE.md; Chinese)
     ├── commands/          OpenCode slash commands (/remember /recall /memory)
     ├── memory-template/   README placed in a new memory root
-    ├── tests/             113 tests (node:test, temp-dir fixtures)
+    ├── tests/             116 tests (node:test, temp-dir fixtures)
     ├── install.ps1        OpenCode installer / uninstaller for Windows (script form)
     ├── install.sh         OpenCode installer / uninstaller for Linux & macOS (script form)
     └── test.ps1           test runner
@@ -92,7 +92,7 @@ The repo ships a **prebuilt `dist/`** (compiled JavaScript) — the CLI and MCP 
 
 ```bash
 node dist/cli.js --help
-node dist/cli.js --version      # 0.3.3
+node dist/cli.js --version      # 0.3.4
 ```
 
 > **No clone?** With `git` + Node ≥18, npm's git support can run the CLI straight from GitHub (the first run is slower — npm prepares a temporary build environment): `npx -y github:STGL-0000FF/agent-memory-plugin --version`.
@@ -157,7 +157,7 @@ npx -y github:STGL-0000FF/agent-memory-plugin
 The TypeScript source equivalent is `node /absolute/path/to/agent-memory-plugin/v0.3/adapters/mcp/server.ts` (needs Node ≥22.18 / 23+). On Windows use forward slashes (`C:/path/to/...`) or escaped backslashes in the JSON/TOML config.
 
 1. Add the server to your host's MCP config (examples below — check your host's current docs for exact syntax; these are written from official docs and have **not been verified on live Claude Code / Codex**).
-2. Make the model aware of the policy: copy the contents of [`v0.3/instructions/AGENTS.md`](./v0.3/instructions/AGENTS.md) into `CLAUDE.md` (Claude Code) or `AGENTS.md` (Codex / others).
+2. Make the model aware of the policy: copy the contents of [`v0.3/instructions/AGENTS.md`](./v0.3/instructions/AGENTS.md) into `CLAUDE.md` (Claude Code) or `AGENTS.md` (Codex / others). The policy writes tool names as OpenCode Code Mode paths (`tools.memory.<name>`); its first paragraph states the MCP mapping (`memory_<name>`, flat, host prefixes may apply) — on MCP hosts the model uses the flat MCP names.
 
 Claude Code (project `.mcp.json`):
 
@@ -225,7 +225,7 @@ Codex (`~/.codex/config.toml`): add `env = { AGENT_MEMORY_HOME = "C:/path/to/my-
 
 **Notes for MCP hosts:**
 - OpenCode's per-request hooks don't exist here: pinned titles are injected **once at session start** through MCP `instructions` (global layer + an explicitly known project dir — `--project` / `AGENT_MEMORY_PROJECT_DIR` / cwd; MCP roots arrive after `initialize`; pins changed mid-session apply on the next connection), and the due-review reminder won't fire. Call `memory_map` / `memory_search` explicitly, and run `memory_review` yourself periodically.
-- Claude Code prefixes MCP tool names (`mcp__agent-memory__memory_save` etc.); the policy refers to them as `memory_save` — the model adapts to the actual tool names.
+- Claude Code prefixes MCP tool names (`mcp__agent-memory__memory_save` etc.). The policy text uses OpenCode Code Mode paths (`tools.memory.<name>`) and notes at the top that MCP tools are the flat `memory_<name>` — the model adapts to the actual tool names it sees. The MCP server itself keeps the flat `memory_<name>` names and `instructions`.
 - Policy text and tool descriptions are Chinese-first for now (the repo README is bilingual; an English policy is welcome as a PR).
 
 ### C. Verify it works
@@ -248,6 +248,8 @@ opencode service restart
 v0.2 is OpenCode-only; v0.1 is the original single-file version.
 
 ## Tools (v0.3: 9 tools)
+
+On OpenCode the 9 tools live in the `memory` namespace: their Code Mode (`execute`) paths are `tools.memory.<name>` (e.g. `tools.memory.search`, `tools.memory.save`) — there is no flat `tools.memory_search`. On MCP hosts the tool names are the flat `memory_<name>` listed below. The adapter renders all model-facing text (instructions, tool descriptions, tool output, hooks, hot-layer header, review reminder) with the host's own naming.
 
 | Tool | What it does |
 |---|---|
@@ -363,7 +365,7 @@ Per-category numbers, published reference numbers and caveats: [`bench/locomo/RE
 ```bash
 npm install              # dev dependencies (TypeScript, @types/node) — build only
 npm run build            # compile v0.3/core + adapters/mcp + cli → dist/
-npm test                 # 113 tests (node --test "v0.3/tests/*.test.ts"), temp-dir fixtures, no real data touched
+npm test                 # 116 tests (node --test "v0.3/tests/*.test.ts"), temp-dir fixtures, no real data touched
 ```
 
 The package has **zero runtime dependencies** (nothing is installed at runtime). Windows: `powershell -ExecutionPolicy Bypass -File .\v0.3\test.ps1` (or `pwsh -File .\v0.3\test.ps1`).
@@ -372,7 +374,7 @@ The package has **zero runtime dependencies** (nothing is installed at runtime).
 
 - **`SyntaxError` / `Unknown file extension ".ts"`** when starting the MCP server or the tests → your Node is too old for the TypeScript source (`v0.3/*.ts`). Use the prebuilt `dist/` files (Node ≥18) or upgrade to Node ≥22.18 / 23+.
 - **MCP host lists no tools** → check the host's MCP log (the server logs to stderr). With the `npx github:` variant the first launch can take ~20 s while npm prepares the package; run `npx -y github:STGL-0000FF/agent-memory-plugin --version` once in a terminal first, or use the cloned `dist/` path (starts instantly).
-- **OpenCode doesn't show the memory tools** → run `opencode service restart`; confirm `~/.config/opencode/plugins/memory/index.ts` exists and that `~/.config/opencode/AGENTS.md` contains the `<!-- memory:begin -->` … `<!-- memory:end -->` block; check the OpenCode log for `[memory] v0.3.3 loaded`.
+- **OpenCode doesn't show the memory tools** → run `opencode service restart`; confirm `~/.config/opencode/plugins/memory/index.ts` exists and that `~/.config/opencode/AGENTS.md` contains the `<!-- memory:begin -->` … `<!-- memory:end -->` block; check the OpenCode log for `[memory] v0.3.4 loaded`.
 - **Project memory lands in the wrong folder** (MCP hosts) → set `AGENT_MEMORY_PROJECT_DIR` (or pass `--project <dir>`) explicitly.
 
 ## Privacy & safety

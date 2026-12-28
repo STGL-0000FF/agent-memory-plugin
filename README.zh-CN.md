@@ -30,7 +30,7 @@
 |---|---|---|---|
 | `v0.1` | 2026-10 | 单文件（约 1,750 行） | 初始版本——已归档 |
 | `v0.2` | 2026-12 | 8 个模块 + 68 个测试 | 仅 OpenCode：模块化、域护栏、摘要层、`memory_review`、证据链、热层预算 |
-| **`v0.3`** | 2026-12 | **`core/` + `adapters/opencode` + `adapters/mcp` + CLI + `dist/` + 113 个测试** | **当前版本**：宿主无关核心、MCP 适配、OpenCode 适配（行为不变）、自动路径识别、安装/卸载 CLI 与脚本、预构建 JS（Node ≥18 可直接跑） |
+| **`v0.3`** | 2026-12 | **`core/` + `adapters/opencode` + `adapters/mcp` + CLI + `dist/` + 116 个测试** | **当前版本**：宿主无关核心、MCP 适配、OpenCode 适配（行为不变）、自动路径识别、安装/卸载 CLI 与脚本、预构建 JS（Node ≥18 可直接跑） |
 
 细节见 [CHANGELOG.md](./CHANGELOG.md)。
 
@@ -73,7 +73,7 @@ agent-memory-plugin/
     ├── instructions/     记忆策略文本（拷进 AGENTS.md / CLAUDE.md；中文）
     ├── commands/         OpenCode 斜杠命令（/remember /recall /memory）
     ├── memory-template/  新建 memory 根时放的 README
-    ├── tests/            113 个测试（node:test，临时目录 fixture）
+    ├── tests/            116 个测试（node:test，临时目录 fixture）
     ├── install.ps1       OpenCode 安装/卸载脚本（Windows，脚本形式）
     ├── install.sh        OpenCode 安装/卸载脚本（Linux / macOS，脚本形式）
     └── test.ps1          一键测试
@@ -92,7 +92,7 @@ cd agent-memory-plugin
 
 ```bash
 node dist/cli.js --help
-node dist/cli.js --version      # 0.3.3
+node dist/cli.js --version      # 0.3.4
 ```
 
 > **不想 clone？** 只要有 `git` + Node ≥18，可以用 npm 的 git 支持直接从 GitHub 运行（首次较慢，npm 会准备临时构建环境）：`npx -y github:STGL-0000FF/agent-memory-plugin --version`。
@@ -157,7 +157,7 @@ npx -y github:STGL-0000FF/agent-memory-plugin
 对应的 TS 源码写法是 `node /绝对路径/agent-memory-plugin/v0.3/adapters/mcp/server.ts`（需要 Node ≥22.18 / 23+）。Windows 下在 JSON/TOML 里用正斜杠（`C:/path/to/...`）或转义反斜杠。
 
 1. 在宿主的 MCP 配置里指向上面的命令（下面给了示例；**具体语法以宿主当前官方文档为准**，这两段按官方文档编写、还没在真实 Claude Code / Codex 上实测）。
-2. 让模型知道策略：把 [`v0.3/instructions/AGENTS.md`](./v0.3/instructions/AGENTS.md) 的内容贴进 `CLAUDE.md`（Claude Code）或 `AGENTS.md`（Codex / 其他）。
+2. 让模型知道策略：把 [`v0.3/instructions/AGENTS.md`](./v0.3/instructions/AGENTS.md) 的内容贴进 `CLAUDE.md`（Claude Code）或 `AGENTS.md`（Codex / 其他）。策略正文以 OpenCode Code Mode 路径（`tools.memory.<name>`）书写，开头一段已注明 MCP 宿主里的对应写法（平铺 `memory_<name>`，可能带宿主前缀）——MCP 宿主里模型按实际平铺工具名调用。
 
 Claude Code（项目根 `.mcp.json`）：
 
@@ -225,7 +225,7 @@ Codex（`~/.codex/config.toml`）：在 `[mcp_servers.agent-memory]` 表下加�
 
 **MCP 宿主注意：**
 - 没有 OpenCode 的逐请求钩子：pinned 标题只在**会话开始时**经 MCP `instructions` 注入一次（全局层 + 显式可知的项目目录——`--project` / `AGENT_MEMORY_PROJECT_DIR` / cwd；MCP roots 在 `initialize` 之后才拿到；中途 pin/unpin 下次连接才刷新），到期提醒不会触发。请显式调用 `memory_map` / `memory_search`，并自己定期跑 `memory_review`。
-- Claude Code 会给 MCP 工具加前缀（如 `mcp__agent-memory__memory_save`）；策略里写的是 `memory_save`，模型会按实际工具名对上。
+- Claude Code 会给 MCP 工具加前缀（如 `mcp__agent-memory__memory_save`）。策略正文写的是 OpenCode Code Mode 路径（`tools.memory.<name>`），开头一段注明 MCP 宿主里是平铺 `memory_<name>`——模型会按实际工具名对上；MCP server 本身的工具名和 `instructions` 保持平铺 `memory_<name>` 不变。
 - 策略文本与工具描述目前以中文为主（仓库 README 中英双语；欢迎 PR 英文策略）。
 
 ### C. 装完怎么确认成功
@@ -248,6 +248,8 @@ opencode service restart
 v0.2 只支持 OpenCode；v0.1 是最初的单文件版。
 
 ## 工具（v0.3 共 9 个）
+
+在 OpenCode 里 9 个工具挂在 `memory` 命名空间下：Code Mode（`execute`）实际调用路径是 `tools.memory.<name>`（如 `tools.memory.search`、`tools.memory.save`），不存在平铺的 `tools.memory_search`。MCP 宿主里工具名是下表这些平铺的 `memory_<name>`。适配层会把所有给模型看的文案（指令、工具描述、工具输出、钩子、热层标题、到期提醒）按宿主渲染成对应的写法。
 
 | 工具 | 作用 |
 |---|---|
@@ -363,7 +365,7 @@ node dist/cli.js review                            # 手动跑一次（等价 me
 ```bash
 npm install              # 开发依赖（TypeScript、@types/node）—— 仅构建用
 npm run build            # 编译 v0.3/core + adapters/mcp + cli → dist/
-npm test                 # 113 个用例（node --test "v0.3/tests/*.test.ts"）；临时目录 fixture，不碰真实记忆
+npm test                 # 116 个用例（node --test "v0.3/tests/*.test.ts"）；临时目录 fixture，不碰真实记忆
 ```
 
 本包**运行时零依赖**（运行时不需要安装任何东西）。Windows 也可以用 `powershell -ExecutionPolicy Bypass -File .\v0.3\test.ps1`（或 `pwsh -File .\v0.3\test.ps1`）。
@@ -372,7 +374,7 @@ npm test                 # 113 个用例（node --test "v0.3/tests/*.test.ts"）
 
 - **启动 MCP server 或测试报 `SyntaxError` / `Unknown file extension ".ts"`** → Node 版本太旧，跑不了 TS 源码（`v0.3/*.ts`）。用预构建的 `dist/`（Node ≥18），或升级到 Node ≥22.18 / 23+。
 - **MCP 宿主里看不到工具** → 看宿主的 MCP 日志（server 日志打到 stderr）。用 `npx github:` 方式首次启动可能要 ~20 秒（npm 在准备包）：先在终端跑一次 `npx -y github:STGL-0000FF/agent-memory-plugin --version`，或者用 clone 后的 `dist/` 路径（秒启动）。
-- **OpenCode 里看不到记忆工具** → 跑 `opencode service restart`；确认 `~/.config/opencode/plugins/memory/index.ts` 存在、`~/.config/opencode/AGENTS.md` 里有 `<!-- memory:begin -->` … `<!-- memory:end -->` 段；看 OpenCode 日志里有没有 `[memory] v0.3.3 loaded`。
+- **OpenCode 里看不到记忆工具** → 跑 `opencode service restart`；确认 `~/.config/opencode/plugins/memory/index.ts` 存在、`~/.config/opencode/AGENTS.md` 里有 `<!-- memory:begin -->` … `<!-- memory:end -->` 段；看 OpenCode 日志里有没有 `[memory] v0.3.4 loaded`。
 - **项目记忆写到了错的目录**（MCP 宿主）→ 显式设 `AGENT_MEMORY_PROJECT_DIR`（或传 `--project <dir>`）。
 
 ## 隐私与安全

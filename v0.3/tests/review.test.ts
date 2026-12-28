@@ -1339,7 +1339,7 @@ test("review: 提醒判定 dueReminder（到期 / 同日不重复 / 未到期 / 
   assert.ok(due?.message.includes("⏰ 记忆复盘到期"))
   assert.ok(due?.message.includes("上次 从未"))
   assert.ok(due?.message.includes("周期 7 天"))
-  assert.ok(due?.message.includes("memory_review"))
+  assert.ok(due?.message.includes("tools.memory.review"))
   assert.equal(due?.nextState.last_reminded_date, "2026-12-28")
   assert.equal(fresh.last_reminded_date, null, "不应改原对象")
 
